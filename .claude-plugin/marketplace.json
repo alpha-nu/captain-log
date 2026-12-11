@@ -1,0 +1,16 @@
+{
+  "name": "captain-log",
+  "owner": {
+    "name": "alpha-nu"
+  },
+  "metadata": {
+    "description": "Claude Code plugins for a team of sessions working one repository."
+  },
+  "plugins": [
+    {
+      "name": "captain-log",
+      "source": "./plugins/captain-log",
+      "description": "Lists the decisions waiting on the owner, from this project or every project, in a pane."
+    }
+  ]
+}

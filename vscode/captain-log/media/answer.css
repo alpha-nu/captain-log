@@ -1,0 +1,306 @@
+/*
+ * The ANSWER view, as drawn on the side-bar boards (Figma 2277:2, 2277:226). Every colour is the owner's theme's own,
+ * by its --vscode-* variable; the comment beside each names the board colour it stands for (VS Code's dark defaults).
+ */
+
+body {
+  padding: 14px 20px;
+  font-family: var(--vscode-font-family);
+  color: var(--vscode-foreground);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+p {
+  margin: 0;
+}
+
+/* The heading: the title and its count, then the lanes asking, which wrap under it when the bar is narrow. */
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+
+.titled {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.title {
+  margin: 0;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--vscode-settings-headerForeground); /* #E7E7E7 */
+}
+
+.count {
+  padding: 0 8px;
+  border-radius: 4px;
+  background: var(--vscode-button-background); /* #0E639C */
+  color: var(--vscode-button-foreground); /* #FFFFFF */
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 700;
+}
+
+.lanes {
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--vscode-descriptionForeground); /* #9D9D9D */
+}
+
+.empty {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--vscode-descriptionForeground); /* #9D9D9D */
+}
+
+/* A card: a shade lighter than the side bar, edged; green once answered, amber when a press here lost. */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--vscode-dropdown-border); /* #3C3C3C */
+  border-radius: 6px;
+  background: var(--vscode-list-hoverBackground); /* #2A2D2E */
+}
+
+.card[data-state='answered'] {
+  border-color: var(--vscode-charts-green); /* #89D185 */
+}
+
+.card[data-state='lost'] {
+  border-color: var(--vscode-editorWarning-foreground); /* #CCA700 */
+}
+
+.card:focus {
+  outline: none;
+}
+
+.card:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder); /* #007FD4 */
+}
+
+.asked {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.chip {
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--vscode-editor-selectionBackground); /* #264F78 */
+  color: var(--vscode-settings-headerForeground); /* #E7E7E7 */
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.place {
+  min-width: 0;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--vscode-descriptionForeground); /* #9D9D9D */
+  overflow-wrap: anywhere;
+}
+
+.question {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--vscode-settings-headerForeground); /* #E7E7E7 */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* The options: the recommended one framed, the others lined up with its button, a thin line between each two. */
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.option {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 9px;
+}
+
+.option.pick {
+  padding: 8px;
+  border: 1px solid var(--vscode-focusBorder); /* #007FD4 */
+  border-radius: 4px;
+  /* #253742: the frame's blue at 12% over the card. */
+  background: color-mix(in srgb, var(--vscode-focusBorder) 12%, var(--vscode-list-hoverBackground));
+}
+
+.press {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.tag {
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--vscode-editorLightBulbAutoFix-foreground); /* #75BEFF */
+  white-space: nowrap;
+}
+
+.changes {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--vscode-descriptionForeground); /* #9D9D9D */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.pick .changes {
+  color: var(--vscode-foreground); /* #CCCCCC */
+}
+
+.divider {
+  height: 1px;
+  margin: 0;
+  border: 0;
+  background: var(--vscode-dropdown-border); /* #3C3C3C */
+}
+
+/* VS Code's buttons: primary for the recommended option, secondary for the rest. */
+button {
+  max-width: 100%;
+  padding: 3px 11px;
+  border: 1px solid var(--vscode-button-border, transparent);
+  border-radius: 2px;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+button.primary {
+  background: var(--vscode-button-background); /* #0E639C */
+  color: var(--vscode-button-foreground); /* #FFFFFF */
+}
+
+button.primary:hover:not(:disabled) {
+  background: var(--vscode-button-hoverBackground);
+}
+
+/*
+ * The board draws #3A3D41 with white words, VS Code's older default. VS Code 1.139's own default is the list's hover
+ * ground with the foreground's words and a hairline of it at 15%, so a theme that sets none draws it that way.
+ */
+button.secondary {
+  border-color: var(--vscode-button-secondaryBorder, transparent);
+  background: var(--vscode-button-secondaryBackground); /* #3A3D41 */
+  color: var(--vscode-button-secondaryForeground); /* #FFFFFF */
+}
+
+button.secondary:hover:not(:disabled) {
+  background: var(--vscode-button-secondaryHoverBackground);
+}
+
+button:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder); /* #007FD4 */
+  outline-offset: 2px;
+}
+
+button:disabled,
+input:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* The typed answer: VS Code's input, its Enter hint at the right end. */
+.typed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border: 1px solid var(--vscode-input-border, var(--vscode-input-background)); /* #3C3C3C */
+  border-radius: 2px;
+  background: var(--vscode-input-background); /* #3C3C3C */
+}
+
+.typed:focus-within {
+  outline: 1px solid var(--vscode-focusBorder); /* #007FD4 */
+  outline-offset: -1px;
+}
+
+.typed input {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--vscode-input-foreground);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.typed input::placeholder {
+  color: var(--vscode-input-placeholderForeground); /* #A6A6A6 */
+}
+
+.hint {
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--vscode-descriptionForeground); /* #9D9D9D */
+  white-space: nowrap;
+}
+
+/* The answer, once there is one, or that nothing was sent. */
+.answer {
+  display: flex;
+  flex-direction: column;
+}
+
+.said {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.card[data-state='answered'] .said {
+  color: var(--vscode-charts-green); /* #89D185 */
+}
+
+.card[data-state='lost'] .said {
+  color: var(--vscode-editorWarning-foreground); /* #CCA700 */
+}
+
+.note {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--vscode-descriptionForeground); /* #9D9D9D */
+}

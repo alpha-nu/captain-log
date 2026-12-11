@@ -1,0 +1,163 @@
+/*
+ * The HISTORY view, as drawn on the side-bar boards (Figma 2291:408, 2297:88, 2297:108). Every colour is the owner's
+ * theme's own, by its --vscode-* variable, named as the ANSWER view names it (answer.css); the comment beside each names
+ * the board colour it stands for (VS Code's dark defaults). A card is a record: no coloured edge, and an answer reads
+ * as the question does, never green.
+ */
+
+/* 16px under the last row, as the boards leave under the footer (2297:88, 2297:108). */
+body {
+  padding: 14px 20px 16px;
+  font-family: var(--vscode-font-family);
+  color: var(--vscode-foreground);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+p {
+  margin: 0;
+}
+
+.empty {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--vscode-descriptionForeground); /* #9D9D9D */
+}
+
+/* A card: a shade lighter than the side bar, edged; how it closed sits straight under the question. */
+.card {
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+  border: 1px solid var(--vscode-dropdown-border); /* #3C3C3C */
+  border-radius: 6px;
+  background: var(--vscode-list-hoverBackground); /* #2A2D2E */
+}
+
+.asked {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.chip {
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--vscode-editor-selectionBackground); /* #264F78 */
+  color: var(--vscode-settings-headerForeground); /* #E7E7E7 */
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.place {
+  min-width: 0;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--vscode-descriptionForeground); /* #9D9D9D */
+  overflow-wrap: anywhere;
+}
+
+.question {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--vscode-settings-headerForeground); /* #E7E7E7 */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* How it closed: the answer in the question's colour, or that none came in grey; then when, and what wasn't picked. */
+.record {
+  display: flex;
+  flex-direction: column;
+}
+
+.outcome {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--vscode-descriptionForeground); /* #9D9D9D */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.outcome.given {
+  font-weight: 500;
+  color: var(--vscode-settings-headerForeground); /* #E7E7E7 */
+}
+
+.detail {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--vscode-descriptionForeground); /* #9D9D9D */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Past one page: which are shown, then Newer and Older at the row's right end, wrapping under it when the bar is narrow. */
+.pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.range {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--vscode-descriptionForeground); /* #9D9D9D */
+  white-space: nowrap;
+}
+
+.turns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* VS Code's secondary button, as the ANSWER view draws it. */
+button {
+  max-width: 100%;
+  padding: 3px 11px;
+  border: 1px solid var(--vscode-button-border, transparent);
+  border-radius: 2px;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+/*
+ * The board draws #3A3D41 with white words, VS Code's older default. VS Code 1.139's own default is the list's hover
+ * ground with the foreground's words and a hairline of it at 15%, so a theme that sets none draws it that way.
+ */
+button.secondary {
+  border-color: var(--vscode-button-secondaryBorder, transparent);
+  background: var(--vscode-button-secondaryBackground); /* #3A3D41 */
+  color: var(--vscode-button-secondaryForeground); /* #FFFFFF */
+}
+
+button.secondary:hover {
+  background: var(--vscode-button-secondaryHoverBackground);
+}
+
+button:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder); /* #007FD4 */
+  outline-offset: 2px;
+}

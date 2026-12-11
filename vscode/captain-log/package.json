@@ -1,0 +1,123 @@
+{
+  "name": "captain-log",
+  "displayName": "Captain's Log",
+  "publisher": "alpha-nu",
+  "version": "0.1.0",
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "main": "./out/extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    }
+  },
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "captainLog",
+          "title": "Captain's Log",
+          "icon": "media/captain-log.svg"
+        }
+      ]
+    },
+    "views": {
+      "captainLog": [
+        {
+          "id": "captainLog.waiting",
+          "name": "Waiting"
+        },
+        {
+          "type": "webview",
+          "id": "captainLog.answer",
+          "name": "Answer"
+        },
+        {
+          "type": "webview",
+          "id": "captainLog.history",
+          "name": "History",
+          "visibility": "collapsed"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "captainLog.showThisProject",
+        "title": "Show this project only",
+        "icon": "$(filter)"
+      },
+      {
+        "command": "captainLog.showAllProjects",
+        "title": "Show all projects",
+        "icon": "$(filter-filled)"
+      },
+      {
+        "command": "captainLog.clearHistory",
+        "title": "Clear history",
+        "icon": "$(trash)",
+        "enablement": "!captainLog.clearing"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "captainLog.showThisProject",
+          "when": "view == captainLog.waiting && captainLog.scope == all",
+          "group": "navigation"
+        },
+        {
+          "command": "captainLog.showAllProjects",
+          "when": "view == captainLog.waiting && captainLog.scope == project",
+          "group": "navigation"
+        },
+        {
+          "command": "captainLog.clearHistory",
+          "when": "view == captainLog.history && captainLog.hasHistory",
+          "group": "navigation"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "captainLog.showThisProject",
+          "when": "false"
+        },
+        {
+          "command": "captainLog.showAllProjects",
+          "when": "false"
+        },
+        {
+          "command": "captainLog.clearHistory",
+          "when": "false"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Captain's Log",
+      "properties": {
+        "captainLog.decisionsFolder": {
+          "type": "string",
+          "default": "~/.claude/captain-log",
+          "scope": "machine",
+          "pattern": "^(~/|/)",
+          "patternErrorMessage": "Use an absolute path, or one starting with ~/.",
+          "description": "The folder that holds one folder of decisions per project, the same folder as the Claude Code plugin's decisions_folder setting; absolute, or starting with ~/."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p . && tsc -p tsconfig.webview.json",
+    "vscode:prepublish": "npm run build",
+    "test": "npm run build && node --test 'out/test/*.test.js'"
+  },
+  "devDependencies": {
+    "@types/node": "20.19.43",
+    "@types/vscode": "1.100.0",
+    "@vscode/vsce": "3.9.2",
+    "typescript": "5.9.3"
+  }
+}

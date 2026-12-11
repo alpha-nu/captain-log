@@ -1,0 +1,17 @@
+{
+  "name": "captain-log",
+  "version": "0.1.0",
+  "description": "Lists the decisions waiting on the owner, from this project or every project, in a pane.",
+  "author": {
+    "name": "alpha-nu"
+  },
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "decisions_folder": {
+      "type": "directory",
+      "title": "Decisions folder",
+      "description": "The folder that holds one folder of decisions per project. \"All projects\" lists every folder directly inside it.",
+      "default": "~/.claude/captain-log"
+    }
+  }
+}

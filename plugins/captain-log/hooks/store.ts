@@ -1,0 +1,181 @@
+import { atom, read, update } from 'claude-code'
+import type { EngineInterface as Dollar } from 'claude-code'
+import type { AnswerFile, DecisionEntry, DecisionFile, DecisionId, DecisionStatus, Scope, ScopeFile } from '../types'
+
+/** A decision's file name: `<id>.json`, the id letters, digits and dashes only. */
+const DECISION_NAME = /^([A-Za-z0-9-]+)\.json$/
+
+/**
+ * A control character other than tab, newline or carriage return: the set the engine's text check refuses as an escape
+ * sequence. The engine refuses a whole drawn tree when any text holds one, so a decision carrying one would blank the
+ * pane in every window. A lane quoting terminal output brings them (a colour code's ESC). The engine also refuses
+ * U+10EEEE, and an image-cell combining mark that opens a text or follows U+2800, which text a lane writes doesn't carry.
+ */
+export const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/
+
+/**
+ * A text without its control characters. What's left is what a field showed: a pasted colour code keeps its visible
+ * "[31m" and loses only the ESC.
+ */
+export function withoutControls(text: string): string {
+  return text.replace(new RegExp(CONTROL, 'g'), '')
+}
+
+/** The folder a setting names, a leading `~` read as HOME. */
+async function folderOf($: Dollar, setting: string): Promise<string> {
+  if (setting !== '~' && !setting.startsWith('~/')) return setting
+  return `${await $.env.get('HOME')}${setting.slice(1)}`
+}
+
+/** The plugin's setting: `decisions_folder`, the main folder, holding one folder of decisions per project. */
+export type Settings = { decisionsFolder: string }
+
+/**
+ * This session's project root, as it was when the session started. A `/cd`, the host's change of directory or a
+ * worktree move later moves `$.session.root()`; the pinned root keeps every decision of the session in one project
+ * folder, each recording that project, so "This project" lists them together. The session's state keeps it across a
+ * reload, which runs `session.start` again.
+ */
+const projectRoot = atom({ plugin: 'captain-log', key: 'projectRoot' } as const, null as string | null)
+
+/** Pins this session's project root, once: `session.start` calls it before anything can move the root. */
+export async function pinProject($: Dollar): Promise<void> {
+  const root = await $.session.root()
+  await update($, projectRoot, kept => kept ?? root)
+}
+
+/** This session's project root as pinned at its start. Only reads, so a drawing may call it. */
+export async function projectRootOf($: Dollar): Promise<string> {
+  return (await read($, projectRoot)) ?? (await $.session.root())
+}
+
+/** This session's project folder: the folder named as the last part of its pinned root, inside the main folder. */
+export async function ownFolder($: Dollar, settings: Settings): Promise<string> {
+  const root = await projectRootOf($)
+  return `${await folderOf($, settings.decisionsFolder)}/${root.slice(root.lastIndexOf('/') + 1)}`
+}
+
+/** Every project's folder: each directory directly inside the main folder. A file there, or a link, is no project. */
+export async function allFolders($: Dollar, settings: Settings): Promise<string[]> {
+  const main = await folderOf($, settings.decisionsFolder)
+  if (!(await $.fs.exists(main))) return []
+  return (await $.fs.list(main)).filter(e => e.kind === 'dir').map(e => `${main}/${e.name}`)
+}
+
+export const decisionPath = (folder: string, id: DecisionId) => `${folder}/${id}.json`
+export const answerPath = (folder: string, id: DecisionId) => `${folder}/${id}.answer.json`
+/** A project folder's switch. Its leading dot keeps it out of `DECISION_NAME`, so no read takes it for a decision. */
+export const scopePath = (folder: string) => `${folder}/.scope.json`
+
+/** A new id: the time it was raised, the lane, and six random characters. */
+export function newId(lane: string, raisedAt: string): DecisionId {
+  const time = raisedAt.replace(/[^0-9]/g, '').slice(0, 14)
+  const who = lane.replace(/[^A-Za-z0-9-]/g, '-')
+  return `${time}-${who}-${Math.random().toString(36).slice(2, 8)}`
+}
+
+/** The text of a file, parsed; null when it doesn't parse, as when caught mid-write. */
+async function readJson<T>($: Dollar, path: string): Promise<T | null> {
+  try {
+    return JSON.parse(await $.fs.read(path)) as T
+  } catch {
+    // Skipped until the next read: a file another session is still writing
+    // parses then.
+    return null
+  }
+}
+
+export async function readDecision($: Dollar, folder: string, id: DecisionId): Promise<DecisionFile | null> {
+  return readJson<DecisionFile>($, decisionPath(folder, id))
+}
+
+export async function writeDecision($: Dollar, folder: string, file: DecisionFile): Promise<void> {
+  await $.fs.write(decisionPath(folder, file.id), `${JSON.stringify(file, null, 2)}\n`)
+}
+
+/**
+ * Every decision in `folder` whose status `keep` takes, each with its answer once one parses and the folder it was read
+ * from. An entry's id is its file's name, never the id the file records, so a path built from it stays in the folder.
+ * Any window may have written the answer, so it is read without its control characters, and every pane, the status
+ * line and delivery get it clean.
+ */
+async function readFolder($: Dollar, folder: string, keep: (status: DecisionStatus) => boolean): Promise<DecisionEntry[]> {
+  if (!(await $.fs.exists(folder))) return []
+  const names = new Set((await $.fs.list(folder)).map(e => e.name))
+  const entries: DecisionEntry[] = []
+  for (const name of names) {
+    const id = DECISION_NAME.exec(name)?.[1]
+    if (id === undefined) continue
+    const file = await readDecision($, folder, id)
+    if (file === null || !keep(file.status)) continue
+    const answer = names.has(`${id}.answer.json`) ? await readJson<AnswerFile>($, answerPath(folder, id)) : null
+    entries.push({ ...file, id, folder, answer: answer === null ? null : { ...answer, answer: withoutControls(answer.answer) } })
+  }
+  return entries
+}
+
+/** Every decision in `folders` that isn't closed, oldest first, each with its answer once one exists. */
+export async function readAll($: Dollar, folders: readonly string[]): Promise<DecisionEntry[]> {
+  const entries = (await Promise.all(folders.map(f => readFolder($, f, status => status !== 'closed')))).flat()
+  return entries.sort((a, b) => a.raisedAt.localeCompare(b.raisedAt))
+}
+
+/**
+ * Every closed decision in `folders`, with its answer or none, newest first: by when it closed, else when it was answered, else
+ * when it was raised, since a file closed before `closedAt` was recorded has none. Only the history view reads it.
+ */
+export async function readClosed($: Dollar, folders: readonly string[]): Promise<DecisionEntry[]> {
+  const at = (e: DecisionEntry) => e.closedAt ?? e.answer?.answeredAt ?? e.raisedAt
+  const entries = (await Promise.all(folders.map(f => readFolder($, f, status => status === 'closed')))).flat()
+  return entries.sort((a, b) => at(b).localeCompare(at(a)))
+}
+
+/**
+ * Deletes the closed decisions `entries` names, each from its own folder, as the owner's clear does: every answer file
+ * first, then every decision file. A clear stopped between the two leaves closed decisions with no answer, which the
+ * history still lists and the next clear removes; the other order could leave an answer file that no read lists and no
+ * clear finds. `-f`: a file already gone, as when the other surface cleared it first, is no error. The entries are
+ * those `readClosed` returned, so each id is a file name that matched `DECISION_NAME` and no path leaves its folder. No
+ * status is read again: nothing writes a closed decision back. `$.fs` deletes nothing, so `rm` runs, with no shell.
+ */
+export async function clearClosed($: Dollar, entries: readonly { id: DecisionId; folder: string }[]): Promise<void> {
+  const answers = entries.map(e => answerPath(e.folder, e.id))
+  const decisions = entries.map(e => decisionPath(e.folder, e.id))
+  for (const paths of [answers, decisions]) {
+    const removed = await $.process.run(['rm', '-f', '--', ...paths])
+    if (removed.exitCode !== 0) throw new Error(`the clear stopped: rm exited ${removed.exitCode}: ${removed.stderr.trim()}`)
+  }
+}
+
+/** The switch in a project's folder: "This project" unless its file says All projects. */
+export async function readScope($: Dollar, folder: string): Promise<Scope> {
+  return (await readJson<ScopeFile>($, scopePath(folder)))?.scope === 'all' ? 'all' : 'project'
+}
+
+/** This module's switch writes, run one at a time. */
+let scopeWriting: Promise<void> = Promise.resolve()
+
+/**
+ * Sets the switch in a project's folder. Writes run one at a time, so the last toggle renames last and wins, and two
+ * never share this session's temporary file. Each failure reaches its own caller; the queue only waits for it.
+ */
+export function writeScope($: Dollar, folder: string, scope: Scope): Promise<void> {
+  const write = scopeWriting.then(() => renameScope($, folder, scope))
+  scopeWriting = write.then(
+    () => undefined,
+    () => undefined,
+  )
+  return write
+}
+
+/**
+ * The switch's file, whole, to a temporary file of this session's, then `mv` renames it over the old one in one step,
+ * so no read sees half of it. `$.fs` renames nothing.
+ */
+async function renameScope($: Dollar, folder: string, scope: Scope): Promise<void> {
+  const file: ScopeFile = { scope }
+  const temp = `${folder}/.scope.${await $.session.id()}.tmp`
+  await $.fs.write(temp, `${JSON.stringify(file, null, 2)}\n`)
+  const moved = await $.process.run(['mv', '-f', '--', temp, scopePath(folder)])
+  if (moved.exitCode !== 0) throw new Error(`the switch wasn't saved: mv exited ${moved.exitCode}: ${moved.stderr.trim()}`)
+}

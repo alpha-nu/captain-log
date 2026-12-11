@@ -1,0 +1,8 @@
+**
+!package.json
+!README.md
+!out/extension.js
+!out/core/*.js
+!media/*.svg
+!media/*.js
+!media/*.css

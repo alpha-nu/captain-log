@@ -1,0 +1,110 @@
+/**
+ * The plugin's contract: the shapes of the files in each project's decisions
+ * folder, `<main>/<project>/`, and the state the pane and the status line
+ * read. `<main>` is the folder the plugin's `decisions_folder` setting names,
+ * `~/.claude/captain-log` by default; `<project>` is the last part of the
+ * raising session's project root as it was at the session's start. A contract
+ * is one file with no imports, so the shapes live here too.
+ *
+ * A decision is `<id>.json` in the folder of the project that raised it, and
+ * the owner's answer to it is `<id>.answer.json` beside it. A read of a folder
+ * takes only names of the form `<id>.json` whose id is a `DecisionId`, so an
+ * answer file, a switch file or a temporary file is never listed as a
+ * decision. A file that doesn't parse is skipped until the next read. The
+ * owner's clear deletes closed decisions, each answer file before its
+ * decision file.
+ */
+
+/** Letters, digits and dashes only, so the file name `<id>.json` parses one way. */
+export type DecisionId = string
+
+/**
+ * What the decision's own file says. A decision is answered when its answer
+ * file exists; the raising lane writes `delivered` before the answer's turn
+ * starts, so a later read never submits it again, and `closed` when the lane
+ * has recorded the answer. A closed decision leaves the list for the history.
+ */
+export type DecisionStatus = 'open' | 'delivered' | 'closed'
+
+export type DecisionOption = {
+  /** The words on the button, and the answer a press sends, word for word. */
+  label: string
+  /** What choosing it changes, shown under its button. */
+  changes: string
+}
+
+/** `<id>.json`. Only the lane's live session writes it. */
+export type DecisionFile = {
+  id: DecisionId
+  /** The project's root folder, as an absolute path. */
+  project: string
+  /** The asking lane's role, such as `backend`. */
+  lane: string
+  /** The id of the session that raised it. */
+  sessionId: string
+  /** When it was raised, as an ISO 8601 time. */
+  raisedAt: string
+  question: string
+  /** In the order the lane gave them. */
+  options: DecisionOption[]
+  /** The recommended option's `label`, one of `options`. */
+  recommended: string
+  status: DecisionStatus
+  /** When its lane closed it, as an ISO 8601 time; set when its lane closes it. */
+  closedAt?: string
+}
+
+/** What a project's list shows: its own folder, or every project's. */
+export type Scope = 'project' | 'all'
+
+/**
+ * `.scope.json` in a project's folder, the switch both surfaces share for that
+ * project. Missing, the project is on "This project". Written whole and
+ * renamed into place, so a read never sees half of it.
+ */
+export type ScopeFile = { scope: Scope }
+
+/** `<id>.answer.json`. Written once, by a press, and linked into place whole. */
+export type AnswerFile = {
+  /** The owner's words: a pressed option's `label`, or what they typed. */
+  answer: string
+  /** When it was pressed, as an ISO 8601 time. */
+  answeredAt: string
+}
+
+/**
+ * One decision as a read found it, with its answer once there is one, and the
+ * project folder it was read from, where its answer and any change go.
+ */
+export type DecisionEntry = DecisionFile & { answer: AnswerFile | null; folder: string }
+
+declare module 'claude-code' {
+  interface PluginState {
+    'captain-log': {
+      /**
+       * Every decision that isn't closed, from every project's folder, oldest
+       * first, as the last 30-second read found it. Delivery writes it; the
+       * pane and the status line read it, filtered to this project's folder
+       * while its switch is on "This project".
+       */
+      list: Shaped<DecisionEntry[]>
+      /**
+       * The ids the pane listed when the owner closed it with its ✕; null while
+       * it's shown. A waiting decision not among them reopens the pane.
+       */
+      seenAtHide: string[] | null
+      /**
+       * The ids of decisions whose press in this session lost the race to link
+       * the answer file, so the entry reads as answered elsewhere.
+       */
+      lost: string[]
+      /**
+       * This session's project root as it was at the session's start; null
+       * until then. A decision is saved in the folder named after it and
+       * records it as `project`, so a later move of the session's root moves
+       * none of its decisions.
+       */
+      projectRoot: string | null
+    }
+  }
+}
