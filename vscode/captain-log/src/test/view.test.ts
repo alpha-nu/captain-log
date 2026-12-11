@@ -162,9 +162,9 @@ test("the switch is read afresh on every read, so a flip in the plugin's pane fl
     const { here } = await twoProjects(main)
     assert.deepEqual(await placeOf(main, HERE), { own: here, scope: 'project' }, 'no .scope.json is This project')
     // Written as the plugin's pane writes it.
-    await writeFile(join(here, '.scope.json'), `${JSON.stringify({ scope: 'all' }, null, 2)}\n`)
+    await writeFile(join(here, '.scope.json'), `${JSON.stringify({ shape: 1, scope: 'all' }, null, 2)}\n`)
     assert.equal((await readWaiting(main, HERE)).place.scope, 'all')
-    await writeFile(join(here, '.scope.json'), `${JSON.stringify({ scope: 'project' }, null, 2)}\n`)
+    await writeFile(join(here, '.scope.json'), `${JSON.stringify({ shape: 1, scope: 'project' }, null, 2)}\n`)
     assert.equal((await readWaiting(main, HERE)).place.scope, 'project')
     await writeScope(here, 'all')
     await rm(join(here, '.scope.json'))
@@ -248,7 +248,7 @@ test('a switch that hides a card keeps what was typed into it, and what a press 
     await writeDecisionFile(other, 'shut', { project: OTHER, status: 'closed' })
     // On All, a press here on `lost-here` lost to an answer given elsewhere; `shut` was found closed.
     const local = new Map<string, Outcome>([
-      ['lost-here', { kind: 'lost', answer: { answer: 'Ship it', answeredAt: '2026-12-03T08:40:00.000Z' } }],
+      ['lost-here', { kind: 'lost', answer: { shape: 1, answer: 'Ship it', answeredAt: '2026-12-03T08:40:00.000Z' } }],
       ['shut', { kind: 'closed-before' }],
     ])
 

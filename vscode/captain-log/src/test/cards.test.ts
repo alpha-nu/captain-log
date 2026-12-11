@@ -41,7 +41,7 @@ test("the cards are the list's order, this project's first, each group oldest fi
   // In the read's order, oldest first.
   const entries = [
     entry('other-old', { project: OTHER, raisedAt: at(10, 30, 6, 0) }),
-    entry('here-answered', { project: HERE, raisedAt: at(10, 30, 7, 0) }, { answer: 'Ship it', answeredAt: at(10, 30, 8, 0) }),
+    entry('here-answered', { project: HERE, raisedAt: at(10, 30, 7, 0) }, { shape: 1, answer: 'Ship it', answeredAt: at(10, 30, 8, 0) }),
     entry('other-late', { project: OTHER, raisedAt: at(10, 30, 10, 0) }),
     entry('here-late', { project: HERE, raisedAt: at(10, 30, 11, 0) }),
   ]
@@ -59,7 +59,7 @@ test("the cards are the list's order, this project's first, each group oldest fi
 test("the heading counts what waits and names its lanes in the read's order, an answered card still listed", () => {
   const entries = [
     entry('a', { lane: 'infra', project: OTHER, raisedAt: at(10, 30, 6, 0) }),
-    entry('b', { lane: 'backend', project: HERE, raisedAt: at(10, 30, 7, 0) }, { answer: 'Ship it', answeredAt: at(10, 30, 9, 0) }),
+    entry('b', { lane: 'backend', project: HERE, raisedAt: at(10, 30, 7, 0) }, { shape: 1, answer: 'Ship it', answeredAt: at(10, 30, 9, 0) }),
     entry('c', { lane: 'oracle', project: HERE, raisedAt: at(10, 30, 8, 0) }),
     entry('d', { lane: 'doc-keeper', project: OTHER, raisedAt: at(10, 30, 9, 0) }),
     entry('e', { lane: 'infra', project: HERE, raisedAt: at(10, 30, 10, 0) }),
@@ -78,7 +78,7 @@ test('with nothing waiting the heading has no count and no lanes, and says so, a
   assert.equal(empty.empty, 'Nothing is waiting on you.')
   assert.deepEqual(empty.cards, [])
 
-  const answered = cardsOf(onAll([entry('b', {}, { answer: 'Ship it', answeredAt: at(10, 30, 9, 0) })]), HERE, none)
+  const answered = cardsOf(onAll([entry('b', {}, { shape: 1, answer: 'Ship it', answeredAt: at(10, 30, 9, 0) })]), HERE, none)
   assert.deepEqual(answered.heading, { count: 0, lanes: '' })
   assert.equal(answered.empty, 'Nothing is waiting on you.')
   assert.deepEqual(answered.cards.map(c => c.state), ['answered'])
@@ -139,13 +139,13 @@ test('the words of a decision come out of the model as written, quotes and marku
     waitingCard.options.map(o => [o.label, o.changes]),
     options.map(o => [o.label, o.changes]),
   )
-  const given = { answer: '<script>alert("x")</script> & \'more\'', answeredAt: at(10, 30, 17, 20) }
+  const given: AnswerFile = { shape: 1, answer: '<script>alert("x")</script> & \'more\'', answeredAt: at(10, 30, 17, 20) }
   const [answeredCard] = cardsOf(onAll([entry('d1', { options }, given)]), HERE, none).cards
   assert.equal(answeredCard.said, `You answered: “<script>alert("x")</script> & 'more'” · Nov 30, 17:20`)
 })
 
 test("a press's answer stands in until a read has caught up with it", () => {
-  const given = { answer: 'Hold it', answeredAt: at(10, 30, 17, 19) }
+  const given: AnswerFile = { shape: 1, answer: 'Hold it', answeredAt: at(10, 30, 17, 19) }
   const unread = [entry('d1', { project: '/x/My.App', raisedAt: at(10, 30, 16, 52) })]
   const shown = (pressed: Outcome) => {
     const { options: _, ...rest } = cardsOf(onAll(unread), HERE, new Map([['d1', pressed]])).cards[0]
@@ -172,14 +172,14 @@ test("a press's answer stands in until a read has caught up with it", () => {
     note: 'Your press here was not sent.',
   })
   // Once read, the file's answer is the one shown.
-  const read = { answer: 'Ship it', answeredAt: at(10, 30, 17, 25) }
+  const read: AnswerFile = { shape: 1, answer: 'Ship it', answeredAt: at(10, 30, 17, 25) }
   const [card] = cardsOf(onAll([{ ...unread[0], answer: read }]), HERE, new Map([['d1', { kind: 'answered', answer: given }]])).cards
   assert.equal(card.said, 'You answered: “Ship it” · Nov 30, 17:25')
 })
 
 test("each state's words, exactly", () => {
   const raised = at(10, 30, 16, 52)
-  const given = { answer: 'Staging first', answeredAt: at(10, 30, 17, 20) }
+  const given: AnswerFile = { shape: 1, answer: 'Staging first', answeredAt: at(10, 30, 17, 20) }
   const asked = {
     id: 'd1',
     lane: 'backend',
@@ -302,7 +302,7 @@ test("the date reads as the pane writes it, in this machine's time", async () =>
 })
 
 test('a message from the page names a listed decision, an option by a whole index within its options', () => {
-  const entries = [entry('d1'), entry('d2', {}, { answer: 'Ship it', answeredAt: at(10, 30, 9, 0) })]
+  const entries = [entry('d1'), entry('d2', {}, { shape: 1, answer: 'Ship it', answeredAt: at(10, 30, 9, 0) })]
   assert.equal(OPTIONS.length, 3)
 
   assert.deepEqual(messageFrom({ type: 'ready' }, entries), { type: 'ready' })

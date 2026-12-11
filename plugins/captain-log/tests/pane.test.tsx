@@ -100,7 +100,7 @@ function world(on: On) {
         knobs.linkFails = null
         return done(exitCode, stderr)
       }
-      if (race.words !== null) files.set(to, JSON.stringify({ answer: race.words, answeredAt: '2026-11-28T08:59:59.000Z' }))
+      if (race.words !== null) files.set(to, JSON.stringify({ shape: 1, answer: race.words, answeredAt: '2026-11-28T08:59:59.000Z' }))
       if (!files.has(from)) return done(1, `ln: ${from}: No such file or directory`)
       if (files.has(to)) return done(1, `ln: ${to}: File exists`)
       files.set(to, files.get(from)!)
@@ -191,6 +191,7 @@ function raised(w: World, id: string, lane: string, minutesAgo: number, more: Re
   w.files.set(
     `${folder}/${id}.json`,
     JSON.stringify({
+      shape: 1,
       id,
       project: ROOT,
       lane,
@@ -209,13 +210,13 @@ function raised(w: World, id: string, lane: string, minutesAgo: number, more: Re
 }
 
 const answered = (w: World, id: string, words: string, folder = PROJECT) =>
-  w.files.set(`${folder}/${id}.answer.json`, JSON.stringify({ answer: words, answeredAt: '2026-11-28T08:30:00.000Z' }))
+  w.files.set(`${folder}/${id}.answer.json`, JSON.stringify({ shape: 1, answer: words, answeredAt: '2026-11-28T08:30:00.000Z' }))
 
-/** This project's switch file, as either surface writes it: `{"scope": …}` in its folder. */
+/** This project's switch file, as either surface writes it: `{"shape": 1, "scope": …}` in its folder. */
 const SCOPE_FILE = `${PROJECT}/.scope.json`
 
 /** This project's switch set to `scope` in its folder, as the side bar's flip or the pane's leaves it. */
-const switched = (w: World, scope: 'all' | 'project') => w.files.set(SCOPE_FILE, `${JSON.stringify({ scope }, null, 2)}\n`)
+const switched = (w: World, scope: 'all' | 'project') => w.files.set(SCOPE_FILE, `${JSON.stringify({ shape: 1, scope }, null, 2)}\n`)
 
 /** Three options, the recommended one second in the lane's order. */
 const THREE_OPTIONS = {
@@ -330,7 +331,7 @@ const ago = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString()
 
 /** The owner's answer to `id`, given `minutesAgo` minutes before the start. */
 const answeredAgo = (w: World, id: string, words: string, minutesAgo: number, folder = PROJECT) =>
-  w.files.set(`${folder}/${id}.answer.json`, JSON.stringify({ answer: words, answeredAt: ago(minutesAgo) }))
+  w.files.set(`${folder}/${id}.answer.json`, JSON.stringify({ shape: 1, answer: words, answeredAt: ago(minutesAgo) }))
 
 /** `id`'s file closed by its lane now, as close_decision writes it, from the clock. */
 function closedNow(w: World, id: string, folder = PROJECT) {
@@ -512,6 +513,7 @@ async function direct() {
     [
       `${PROJECT}/c1.json`,
       JSON.stringify({
+        shape: 1,
         id: 'c1',
         project: ROOT,
         lane: 'backend',
@@ -524,10 +526,11 @@ async function direct() {
         closedAt: ago(30),
       }),
     ],
-    [`${PROJECT}/c1.answer.json`, JSON.stringify({ answer: 'Ship it', answeredAt: ago(40) })],
+    [`${PROJECT}/c1.answer.json`, JSON.stringify({ shape: 1, answer: 'Ship it', answeredAt: ago(40) })],
     [
       `${OTHER}/c2.json`,
       JSON.stringify({
+        shape: 1,
         id: 'c2',
         project: '/projects/other',
         lane: 'infra',
@@ -967,7 +970,7 @@ test('a press writes the option’s words as the answer file, once, and the entr
   const ui = await $.ui.mount({ ...PANE, surface: 'vscode' })
   await ui.press({ key: 'd1:0' })
   const file = JSON.parse(w.files.get(`${PROJECT}/d1.answer.json`)!)
-  expect(file).toEqual({ answer: 'Ship it', answeredAt: new Date(NOW).toISOString() })
+  expect(file).toEqual({ shape: 1, answer: 'Ship it', answeredAt: new Date(NOW).toISOString() })
   // This session's temporary file, beside the decision, is linked into place and removed.
   expect(w.runs).toEqual([
     ['ln', `${PROJECT}/d1.answer.S-here.tmp`, `${PROJECT}/d1.answer.json`],
@@ -1330,7 +1333,7 @@ test('the ✕ hook: a person’s close of this pane keeps the ids it listed and 
     ['captain-log', 'unload', undefined],
     ['other', 'person', undefined],
   ] as const) {
-    const stored = new Map<string, { value: unknown; version: number }>([['list', { value: { shape: 'list-2', value: listed }, version: 1 }]])
+    const stored = new Map<string, { value: unknown; version: number }>([['list', { value: { shape: 'list-3', value: listed }, version: 1 }]])
     const $ = { state: stateOver(stored) }
     const e = { id, origin: { kind } }
     const passed: unknown[] = []
@@ -1339,7 +1342,7 @@ test('the ✕ hook: a person’s close of this pane keeps the ids it listed and 
     const out = await close[0]!($, e, async (x: unknown) => {
       passed.push(x)
       // A read lands while the pane closes: what it adds was never drawn, so it isn't kept as seen.
-      stored.set('list', { value: { shape: 'list-2', value: [...listed, { id: 'd3' }] }, version: 2 })
+      stored.set('list', { value: { shape: 'list-3', value: [...listed, { id: 'd3' }] }, version: 2 })
       // A turn of the event loop, so a hook that didn't wait for this would have written by now.
       await new Promise(resolve => (globalThis as unknown as { setTimeout: (run: () => void, ms: number) => void }).setTimeout(() => resolve(undefined), 0))
       isKeptBeforeClose = stored.has('seenAtHide')
@@ -2111,7 +2114,7 @@ test('the switch sits under the heading, and each press saves it in this project
   expect(keysIn(block?.children[0])).toContain('history')
   expect((block?.children[1] as FoundElement).props.flexDirection).toBe('row')
   await ui.press({ key: 'all-projects' })
-  expect(JSON.parse(w.files.get(SCOPE_FILE)!)).toEqual({ scope: 'all' })
+  expect(JSON.parse(w.files.get(SCOPE_FILE)!)).toEqual({ shape: 1, scope: 'all' })
   // Written whole to this session's temporary file, then renamed into place.
   expect(w.runs.at(-1)).toEqual(['mv', '-f', '--', `${PROJECT}/.scope.S-here.tmp`, SCOPE_FILE])
   expect([...w.files.keys()].some(p => p.endsWith('.tmp'))).toBe(false)
@@ -2119,7 +2122,7 @@ test('the switch sits under the heading, and each press saves it in this project
   expect((await texts(ui)).slice(0, 3)).toEqual(['Waiting on you', '2', 'infra, backend'])
   expect(w.status.at(-1)).toBe('2 decisions waiting · infra, backend')
   await ui.press({ key: 'this-project' })
-  expect(JSON.parse(w.files.get(SCOPE_FILE)!)).toEqual({ scope: 'project' })
+  expect(JSON.parse(w.files.get(SCOPE_FILE)!)).toEqual({ shape: 1, scope: 'project' })
   expect(await halves(ui)).toEqual(ON_THIS)
   expect((await texts(ui)).slice(0, 3)).toEqual(['Waiting on you', '1', 'backend'])
   expect(w.status.at(-1)).toBe('1 decision waiting · backend')
@@ -2203,7 +2206,7 @@ test('on This project, a quiet line under the switch counts what waits in other 
   }
   const ui = await $.ui.mount({ ...PANE, surface: 'vscode' })
   await ui.press({ key: 'other-projects' })
-  expect(JSON.parse(w.files.get(SCOPE_FILE)!)).toEqual({ scope: 'all' })
+  expect(JSON.parse(w.files.get(SCOPE_FILE)!)).toEqual({ shape: 1, scope: 'all' })
   expect(await halves(ui)).toEqual(ON_ALL)
   // On All, no line: everything that waits is listed.
   expect(await ui.find({ type: 'Button', key: 'other-projects' })).toBeUndefined()
@@ -2258,7 +2261,7 @@ test('Clear history asks first: the heading becomes the confirm line, with Delet
   }
 })
 
-test('Delete removes exactly the closed decisions the confirm counted, with their answers, and the history then reads what is left', withFolder, async ($, on) => {
+test('Delete removes exactly the closed decisions the confirm counted, with their answers and claims, and the history then reads what is left', withFolder, async ($, on) => {
   const w = redrawing(on)
   raised(w, 'c1', 'backend', 60, { status: 'closed', closedAt: ago(10) })
   answeredAgo(w, 'c1', 'Ship it', 20)
@@ -2279,9 +2282,9 @@ test('Delete removes exactly the closed decisions the confirm counted, with thei
   expect(await historyKeys(ui)).toEqual(['history:late', 'history:c2', 'history:c1'])
   expect((await texts(ui))[0]).toBe('Delete 2 closed decisions? This can’t be undone.')
   await ui.press({ key: 'delete' })
-  // Every answer file first, then every decision file.
+  // Every answer file and claim first, then every decision file.
   expect(w.runs.filter(r => r[0] === 'rm')).toEqual([
-    ['rm', '-f', '--', `${PROJECT}/c2.answer.json`, `${PROJECT}/c1.answer.json`],
+    ['rm', '-f', '--', `${PROJECT}/c2.answer.json`, `${PROJECT}/c2.closed.json`, `${PROJECT}/c1.answer.json`, `${PROJECT}/c1.closed.json`],
     ['rm', '-f', '--', `${PROJECT}/c2.json`, `${PROJECT}/c1.json`],
   ])
   expect([...w.files.keys()].sort()).toEqual([
@@ -2375,7 +2378,7 @@ test('Clear history is greyed, its words alone, while a clear runs, and a second
   release()
   await deleting
   expect(pane.runs).toEqual([
-    ['rm', '-f', '--', `${PROJECT}/c1.answer.json`],
+    ['rm', '-f', '--', `${PROJECT}/c1.answer.json`, `${PROJECT}/c1.closed.json`],
     ['rm', '-f', '--', `${PROJECT}/c1.json`],
   ])
   expect(await pane.draw()).toEqual(['Back'])
@@ -2431,6 +2434,7 @@ test('hidden on This project: a waiting decision raised in another project leave
 
 /** A waiting decision as a read lists it: read from `folder`, recording `project`. */
 const entryOf = (id: string, lane: string, minutesAgo: number, folder: string, project: string) => ({
+  shape: 1,
   id,
   project,
   lane,
@@ -2455,7 +2459,7 @@ const entryOf = (id: string, lane: string, minutesAgo: number, folder: string, p
 function reloadedHidden(on: On, seen: string[], entries: unknown[]) {
   const kept = new Map<string, unknown>([
     ['seenAtHide', seen],
-    ['list', { shape: 'list-2', value: entries }],
+    ['list', { shape: 'list-3', value: entries }],
   ])
   on('state.set', (_, e, next) => {
     if (e.plugin === 'captain-log') kept.delete(e.key)
@@ -2505,6 +2509,7 @@ test('a read of the history under way when Delete is pressed is dropped, and Cle
   pane.files.set(
     `${PROJECT}/late.json`,
     JSON.stringify({
+      shape: 1,
       id: 'late',
       project: ROOT,
       lane: 'qa',
@@ -2690,7 +2695,7 @@ test('a switch that can’t be read at /captain-log is logged, and the pane open
 
 test('History whose own read fails is logged, and the next read opens no history', async () => {
   const pane = await direct()
-  pane.files.set(SCOPE_FILE, JSON.stringify({ scope: 'project' }))
+  pane.files.set(SCOPE_FILE, JSON.stringify({ shape: 1, scope: 'project' }))
   await pane.draw()
   pane.knob.failLists = 1
   await pane.press('History')
@@ -2703,7 +2708,7 @@ test('History whose own read fails is logged, and the next read opens no history
 test('History pressed during a clear whose read again on its behalf fails: what waits stays, and the next read opens no history', async () => {
   const pane = await direct()
   // Keeps this project's folder present after the clear, so the clear's read again lists it.
-  pane.files.set(SCOPE_FILE, JSON.stringify({ scope: 'project' }))
+  pane.files.set(SCOPE_FILE, JSON.stringify({ shape: 1, scope: 'project' }))
   await pane.draw()
   await pane.press('History')
   await pane.draw()
@@ -2731,13 +2736,13 @@ test('History pressed during a clear whose read again on its behalf fails: what 
 
 test('History pressed, its read dropped by a flip in the side bar, and the timer read’s read again fails: what waits stays, and the next read opens no history', async () => {
   const pane = await direct()
-  pane.files.set(SCOPE_FILE, JSON.stringify({ scope: 'project' }))
+  pane.files.set(SCOPE_FILE, JSON.stringify({ shape: 1, scope: 'project' }))
   await pane.draw()
   const parked = pane.holdRead(`${PROJECT}/c1.json`)
   const opening = pane.press('History')
   await parked.reached
   // The side bar flips to All; the timer's read runs, and its listing of the main folder fails, which read.ts logs.
-  pane.files.set(SCOPE_FILE, JSON.stringify({ scope: 'all' }))
+  pane.files.set(SCOPE_FILE, JSON.stringify({ shape: 1, scope: 'all' }))
   pane.knob.failLists = 1
   await expect(pane.read()).rejects.toThrow('EACCES')
   parked.release()
@@ -2774,7 +2779,7 @@ test('a read after a press of the switch that fails is logged, and the press sti
   // On All the history lists the main folder, which can't be listed now.
   w.knobs.listFails = 1
   await ui.press({ key: 'all-projects' })
-  expect(JSON.parse(w.files.get(SCOPE_FILE)!)).toEqual({ scope: 'all' })
+  expect(JSON.parse(w.files.get(SCOPE_FILE)!)).toEqual({ shape: 1, scope: 'all' })
   expect(w.logs.filter(l => l.startsWith('captain-log: updating the pane after the switch failed: ') && l.endsWith(`EACCES: ${FOLDER}`))).toHaveLength(1)
   await ui.unmount()
 })

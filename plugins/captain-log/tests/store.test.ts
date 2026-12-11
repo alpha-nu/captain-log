@@ -135,7 +135,7 @@ async function raise($: Parameters<TestBody>[0], lane = 'backend', question = 'S
 }
 
 const answer = (w: ReturnType<typeof world>, id: string, words: string) =>
-  w.files.set(`${PROJECT}/${id}.answer.json`, JSON.stringify({ answer: words, answeredAt: '2026-11-28T12:00:00.000Z' }))
+  w.files.set(`${PROJECT}/${id}.answer.json`, JSON.stringify({ shape: 1, answer: words, answeredAt: '2026-11-28T12:00:00.000Z' }))
 
 const status = (w: ReturnType<typeof world>, id: string) => JSON.parse(w.files.get(`${PROJECT}/${id}.json`)!).status
 
@@ -154,6 +154,7 @@ test('a raised decision is a file of its own in the folder the setting names', w
   expect(names).toHaveLength(1)
   expect(names[0]).toMatch(/^\/test\/decisions\/my-app\/[A-Za-z0-9-]+\.json$/)
   expect(JSON.parse(w.files.get(names[0]!)!)).toMatchObject({
+    shape: 1,
     lane: 'doc keeper',
     project: '/projects/my-app',
     sessionId: 'S1',
@@ -482,6 +483,7 @@ function onDisk(w: ReturnType<typeof world>, stopAt = 0): Dollar & { runs: strin
 /** A decision's file as a lane wrote it, written straight into the folder. */
 function decision(w: ReturnType<typeof world>, id: string, fields: Partial<DecisionFile>, folder = PROJECT): void {
   const file: DecisionFile = {
+    shape: 1,
     id,
     project: '/projects/my-app',
     lane: 'backend',
@@ -496,6 +498,11 @@ function decision(w: ReturnType<typeof world>, id: string, fields: Partial<Decis
   w.files.set(`${folder}/${id}.json`, JSON.stringify(file))
 }
 
+/** A close's claim on a decision, as the session that closed it first linked it. */
+function claim(w: ReturnType<typeof world>, id: string, folder: string, sessionId = 'S1'): void {
+  w.files.set(`${folder}/${id}.closed.json`, JSON.stringify({ shape: 1, sessionId }))
+}
+
 test('close_decision records when it closed, from the clock', withFolder, async ($, on) => {
   const w = world(on)
   await $.session.start(START)
@@ -503,7 +510,17 @@ test('close_decision records when it closed, from the clock', withFolder, async 
   await w.clock.advance(90_000)
   const now = new Date(w.clock.now()).toISOString()
   await $.tool.call({ tool: CLOSE, id, lane: 'backend' })
-  expect(JSON.parse(w.files.get(`${PROJECT}/${id}.json`)!)).toMatchObject({ status: 'closed', closedAt: now })
+  expect(JSON.parse(w.files.get(`${PROJECT}/${id}.json`)!)).toMatchObject({ shape: 1, status: 'closed', closedAt: now })
+})
+
+test('close_decision writes shape 1 into a decision written before shapes were recorded', withFolder, async ($, on) => {
+  const w = world(on)
+  decision(w, 'before', { status: 'delivered' })
+  const { shape: _, ...file } = JSON.parse(w.files.get(`${PROJECT}/before.json`)!)
+  w.files.set(`${PROJECT}/before.json`, JSON.stringify(file))
+  await $.session.start(START)
+  await $.tool.call({ tool: CLOSE, id: 'before', lane: 'backend' })
+  expect(JSON.parse(w.files.get(`${PROJECT}/before.json`)!)).toMatchObject({ shape: 1, status: 'closed' })
 })
 
 test('the history lists closed decisions only, newest first: by closing, else answering, else raising', withFolder, async ($, on) => {
@@ -511,14 +528,14 @@ test('the history lists closed decisions only, newest first: by closing, else an
   await $.session.start(START)
   // Answered first and closed last: only its closing puts it first.
   decision(w, 'closed-last', { raisedAt: '2026-11-28T01:00:00.000Z', closedAt: '2026-11-28T09:00:00.000Z' })
-  w.files.set(`${PROJECT}/closed-last.answer.json`, JSON.stringify({ answer: 'Ship it', answeredAt: '2026-11-28T02:00:00.000Z' }))
+  w.files.set(`${PROJECT}/closed-last.answer.json`, JSON.stringify({ shape: 1, answer: 'Ship it', answeredAt: '2026-11-28T02:00:00.000Z' }))
   // Closed before `closedAt` was recorded: by its answer, then by when it was raised.
   decision(w, 'answered', { raisedAt: '2026-11-28T03:00:00.000Z' })
-  w.files.set(`${PROJECT}/answered.answer.json`, JSON.stringify({ answer: 'Hold it', answeredAt: '2026-11-28T05:00:00.000Z' }))
+  w.files.set(`${PROJECT}/answered.answer.json`, JSON.stringify({ shape: 1, answer: 'Hold it', answeredAt: '2026-11-28T05:00:00.000Z' }))
   decision(w, 'unanswered', { raisedAt: '2026-11-28T06:00:00.000Z' })
   // Raised before `unanswered` and answered after it: only its answer puts it above.
   decision(w, 'answered-late', { raisedAt: '2026-11-28T02:00:00.000Z' })
-  w.files.set(`${PROJECT}/answered-late.answer.json`, JSON.stringify({ answer: 'Hold it', answeredAt: '2026-11-28T07:00:00.000Z' }))
+  w.files.set(`${PROJECT}/answered-late.answer.json`, JSON.stringify({ shape: 1, answer: 'Hold it', answeredAt: '2026-11-28T07:00:00.000Z' }))
   decision(w, 'waiting', { status: 'open', raisedAt: '2026-11-28T07:00:00.000Z' })
   decision(w, 'delivered', { status: 'delivered', raisedAt: '2026-11-28T08:00:00.000Z' })
 
@@ -534,11 +551,49 @@ test("an answer's control characters are dropped as the folder is read, for the 
   const id = await raise($)
   answer(w, id, '\u001b[31mHold\u001b[0m it\u0007')
   decision(w, 'closed', {})
-  w.files.set(`${PROJECT}/closed.answer.json`, JSON.stringify({ answer: 'Ship\u009b it', answeredAt: '2026-11-28T12:00:00.000Z' }))
+  w.files.set(`${PROJECT}/closed.answer.json`, JSON.stringify({ shape: 1, answer: 'Ship\u009b it', answeredAt: '2026-11-28T12:00:00.000Z' }))
   await w.clock.advance(30_000)
-  expect(w.lists.at(-1)!.map(d => d.answer)).toEqual([{ answer: '[31mHold[0m it', answeredAt: '2026-11-28T12:00:00.000Z' }])
+  expect(w.lists.at(-1)!.map(d => d.answer)).toEqual([{ shape: 1, answer: '[31mHold[0m it', answeredAt: '2026-11-28T12:00:00.000Z' }])
   expect(w.turns[0]).toContain('"[31mHold[0m it"')
   expect((await readClosed(onDisk(w), [PROJECT])).map(d => d.answer?.answer)).toEqual(['Ship it'])
+})
+
+test('a file with no shape, written before shapes were recorded, reads as shape 1; one of any other shape is skipped on its own', withFolder, async ($, on) => {
+  const w = world(on)
+  await $.session.start(START)
+  /** A decision's file as a lane wrote it before shapes were recorded. */
+  const unshaped = (id: string, fields: Partial<DecisionFile>) => {
+    decision(w, id, fields)
+    const { shape: _, ...file } = JSON.parse(w.files.get(`${PROJECT}/${id}.json`)!)
+    w.files.set(`${PROJECT}/${id}.json`, JSON.stringify(file))
+  }
+  const reshaped = (id: string, fields: Partial<DecisionFile>, shape: unknown) => {
+    decision(w, id, fields)
+    w.files.set(`${PROJECT}/${id}.json`, JSON.stringify({ ...JSON.parse(w.files.get(`${PROJECT}/${id}.json`)!), shape }))
+  }
+  unshaped('before', { status: 'open', raisedAt: '2026-11-28T07:00:00.000Z' })
+  w.files.set(`${PROJECT}/before.answer.json`, JSON.stringify({ answer: 'Hold it', answeredAt: '2026-11-28T10:00:00.000Z' }))
+  reshaped('newer', { status: 'open' }, 2)
+  reshaped('texted', { status: 'open' }, '1')
+  reshaped('nulled', { status: 'open' }, null)
+  // Its own file is known; only its answer, of another shape, is skipped.
+  decision(w, 'kept', { status: 'open' })
+  w.files.set(`${PROJECT}/kept.answer.json`, JSON.stringify({ shape: 2, answer: 'Ship it', answeredAt: '2026-11-28T10:00:00.000Z' }))
+  unshaped('shut-before', { status: 'closed' })
+  reshaped('shut-newer', { status: 'closed' }, 2)
+
+  expect((await readAll(onDisk(w), [PROJECT])).map(d => [d.id, d.shape, d.answer])).toEqual([
+    ['before', 1, { shape: 1, answer: 'Hold it', answeredAt: '2026-11-28T10:00:00.000Z' }],
+    ['kept', 1, null],
+  ])
+  expect((await readClosed(onDisk(w), [PROJECT])).map(d => [d.id, d.shape])).toEqual([['shut-before', 1]])
+
+  w.files.set(scopePath(PROJECT), JSON.stringify({ scope: 'all' }))
+  expect(await readScope(onDisk(w), PROJECT)).toBe('all')
+  for (const shape of [2, null, '1']) {
+    w.files.set(scopePath(PROJECT), JSON.stringify({ shape, scope: 'all' }))
+    expect(await readScope(onDisk(w), PROJECT)).toBe('project')
+  }
 })
 
 /** Every path under the decisions folder, sorted. */
@@ -551,7 +606,7 @@ test('an answer is delivered into its own file, which gains no field of the read
   answer(w, id, 'Hold it')
   await w.clock.advance(30_000)
   expect(Object.keys(JSON.parse(w.files.get(`${PROJECT}/${id}.json`)!)).sort()).toEqual(
-    ['id', 'lane', 'options', 'project', 'question', 'raisedAt', 'recommended', 'sessionId', 'status'],
+    ['id', 'lane', 'options', 'project', 'question', 'raisedAt', 'recommended', 'sessionId', 'shape', 'status'],
   )
   expect(status(w, id)).toBe('delivered')
 })
@@ -566,30 +621,38 @@ test('a read spans the folders it is given, and each decision carries the folder
   expect(history.map(d => [d.id, d.folder])).toEqual([['there', OTHER], ['here', PROJECT]])
 })
 
-test("a clear removes the named closed decisions and their answers, each from its own folder, and leaves every other file", withFolder, async ($, on) => {
+test("a clear removes the named closed decisions, their answers and their claims, each from its own folder, and leaves every other file", withFolder, async ($, on) => {
   const w = world(on)
   await $.session.start(START)
   decision(w, 'answered', {})
-  w.files.set(`${PROJECT}/answered.answer.json`, JSON.stringify({ answer: 'Ship it', answeredAt: '2026-11-28T10:00:00.000Z' }))
+  w.files.set(`${PROJECT}/answered.answer.json`, JSON.stringify({ shape: 1, answer: 'Ship it', answeredAt: '2026-11-28T10:00:00.000Z' }))
+  claim(w, 'answered', PROJECT)
   decision(w, 'there', {}, OTHER)
+  claim(w, 'there', OTHER)
   decision(w, 'kept', {})
+  claim(w, 'kept', PROJECT)
   decision(w, 'waiting', { status: 'open' })
-  w.files.set(`${PROJECT}/waiting.answer.json`, JSON.stringify({ answer: 'Hold it', answeredAt: '2026-11-28T10:00:00.000Z' }))
+  w.files.set(`${PROJECT}/waiting.answer.json`, JSON.stringify({ shape: 1, answer: 'Hold it', answeredAt: '2026-11-28T10:00:00.000Z' }))
+  // Claimed, and not yet marked closed: as a close caught between its claim and its write leaves it.
+  claim(w, 'waiting', PROJECT)
   decision(w, 'delivered', { status: 'delivered' })
 
   await clearClosed(onDisk(w), [{ id: 'answered', folder: PROJECT }, { id: 'there', folder: OTHER }])
   expect(inFolder(w)).toEqual([
-    `${PROJECT}/delivered.json`, `${PROJECT}/kept.json`, `${PROJECT}/waiting.answer.json`, `${PROJECT}/waiting.json`,
+    `${PROJECT}/delivered.json`, `${PROJECT}/kept.closed.json`, `${PROJECT}/kept.json`, `${PROJECT}/waiting.answer.json`,
+    `${PROJECT}/waiting.closed.json`, `${PROJECT}/waiting.json`,
   ])
 })
 
-test('a clear stopped after the answer files leaves each decision in the history, with no answer', withFolder, async ($, on) => {
+test('a clear stopped after the answer files and claims leaves each decision in the history, with no answer', withFolder, async ($, on) => {
   const w = world(on)
   await $.session.start(START)
   decision(w, 'first', {})
-  w.files.set(`${PROJECT}/first.answer.json`, JSON.stringify({ answer: 'Ship it', answeredAt: '2026-11-28T10:00:00.000Z' }))
+  w.files.set(`${PROJECT}/first.answer.json`, JSON.stringify({ shape: 1, answer: 'Ship it', answeredAt: '2026-11-28T10:00:00.000Z' }))
+  claim(w, 'first', PROJECT)
   decision(w, 'second', { raisedAt: '2026-11-28T10:00:00.000Z' }, OTHER)
-  w.files.set(`${OTHER}/second.answer.json`, JSON.stringify({ answer: 'Hold it', answeredAt: '2026-11-28T11:00:00.000Z' }))
+  w.files.set(`${OTHER}/second.answer.json`, JSON.stringify({ shape: 1, answer: 'Hold it', answeredAt: '2026-11-28T11:00:00.000Z' }))
+  claim(w, 'second', OTHER)
   const named = [{ id: 'first', folder: PROJECT }, { id: 'second', folder: OTHER }]
 
   await expect(clearClosed(onDisk(w, 2), named)).rejects.toThrow('the clear stopped')
@@ -635,6 +698,7 @@ test('the switch is written whole to a temporary file, then renamed over the pro
   expect(disk.writes).toEqual([`${PROJECT}/.scope.S1.tmp`])
   expect(disk.runs).toEqual([['mv', '-f', '--', `${PROJECT}/.scope.S1.tmp`, scopePath(PROJECT)]])
   expect(inFolder(w)).toEqual([scopePath(PROJECT)])
+  expect(JSON.parse(w.files.get(scopePath(PROJECT))!)).toEqual({ shape: 1, scope: 'all' })
   expect(await readScope(onDisk(w), PROJECT)).toBe('all')
   expect(await readScope(onDisk(w), OTHER)).toBe('project')
 })
@@ -667,7 +731,7 @@ test('with no decisions folder yet, a read lists nothing and logs no failure', w
 test("an answer is delivered into the folder its decision was read from, not the first one listed", withFolder, async ($, on) => {
   const w = world(on)
   decision(w, 'there', { status: 'open', sessionId: 'S1' }, OTHER)
-  w.files.set(`${OTHER}/there.answer.json`, JSON.stringify({ answer: 'Hold it', answeredAt: '2026-11-28T12:00:00.000Z' }))
+  w.files.set(`${OTHER}/there.answer.json`, JSON.stringify({ shape: 1, answer: 'Hold it', answeredAt: '2026-11-28T12:00:00.000Z' }))
   await $.session.start(START)
   await raise($)
   await w.clock.advance(30_000)

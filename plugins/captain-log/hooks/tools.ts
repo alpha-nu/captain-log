@@ -1,7 +1,7 @@
 import type { EngineInterface as Dollar, On } from 'claude-code'
 import type { DecisionOption } from '../types'
 import { readNow } from './read'
-import { CONTROL, allFolders, newId, ownFolder, projectRootOf, readDecision, writeDecision } from './store'
+import { CONTROL, SHAPE, allFolders, newId, ownFolder, projectRootOf, readDecision, writeDecision } from './store'
 import type { Settings } from './store'
 
 const RAISE = 'mcp__captain-log__raise_decision'
@@ -96,6 +96,7 @@ export function serveTools(on: On, settings: Settings): void {
     const raisedAt = new Date(await $.clock.now()).toISOString()
     const id = newId(lane, raisedAt)
     await writeDecision($, dir, {
+      shape: SHAPE,
       id,
       project: await projectRootOf($),
       lane,

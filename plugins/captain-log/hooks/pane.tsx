@@ -3,6 +3,7 @@ import type { EngineInterface as Dollar, ProcessRunResult, Register, RenderNode,
 import type { AnswerFile, DecisionEntry, Scope } from '../types'
 import { refresh } from './delivery'
 import {
+  SHAPE,
   allFolders,
   answerPath,
   clearClosed,
@@ -27,7 +28,7 @@ const TITLE = "Captain's Log"
  * they must match delivery.ts's word for word, and the pane's tests read
  * what a real read of the folder wrote.
  */
-const list = atom({ plugin: 'captain-log', key: 'list' } as const, [] as DecisionEntry[], { shape: 'list-2' })
+const list = atom({ plugin: 'captain-log', key: 'list' } as const, [] as DecisionEntry[], { shape: 'list-3' })
 
 /** The ids the pane listed when the owner closed it with its ✕; null while it's shown. */
 const seenAtHide = atom({ plugin: 'captain-log', key: 'seenAtHide' } as const, null as string[] | null)
@@ -520,7 +521,8 @@ async function press($: Dollar, entry: DecisionEntry, words: string): Promise<vo
   pressing.add(entry.id)
   try {
     const folder = entry.folder
-    // A file caught mid-write reads as null, as a lane's rewrite of it looks: pressed on, so no answer is dropped.
+    // A file caught mid-write reads as null, as a lane's rewrite of it looks: pressed on, so no answer is dropped. A
+    // file of a shape this session doesn't read reads as null too, and is pressed on alike.
     if ((await readDecision($, folder, entry.id))?.status === 'closed') {
       closedAtPress.add(entry.id)
       $.ui.log(`captain-log: ${entry.lane} closed ${entry.id} before the answer; nothing was sent`)
@@ -531,7 +533,7 @@ async function press($: Dollar, entry: DecisionEntry, words: string): Promise<vo
     let linking: ProcessRunResult | null = null
     if (!(await $.fs.exists(target))) {
       const temp = `${folder}/${entry.id}.answer.${await $.session.id()}.tmp`
-      const answer: AnswerFile = { answer: words, answeredAt: new Date(await $.clock.now()).toISOString() }
+      const answer: AnswerFile = { shape: SHAPE, answer: words, answeredAt: new Date(await $.clock.now()).toISOString() }
       await $.fs.write(temp, `${JSON.stringify(answer, null, 2)}\n`)
       linking = await $.process.run(['ln', temp, target])
       await $.process.run(['rm', '-f', temp])

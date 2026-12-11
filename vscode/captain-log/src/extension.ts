@@ -402,10 +402,10 @@ export function activate(context: vscode.ExtensionContext): Promise<void> {
 
   /**
    * Clear history: VS Code's modal warning names the closed decisions the history lists as it opens. Delete reads the
-   * switch again and removes exactly those, every answer file before any decision file, if it hasn't moved; if it has,
-   * nothing, as the pane does, and the history reads the new list for the owner to clear. The history then shows empty,
-   * and every view reads again. One clear at a time, greyed from the press till it ends; a clear that stops is logged
-   * and said, and the next read shows what's left.
+   * switch again and removes exactly those, every answer file and claim before any decision file, if it hasn't moved;
+   * if it has, nothing, as the pane does, and the history reads the new list for the owner to clear. The history then
+   * shows empty, and every view reads again. One clear at a time, greyed from the press till it ends; a clear that
+   * stops is logged and said, and the next read shows what's left.
    */
   const clearHistory = alone(async () => {
     const listed = shownHistory.listed()

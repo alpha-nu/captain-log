@@ -6,14 +6,26 @@
  * raising session's project root as it was at the session's start. A contract
  * is one file with no imports, so the shapes live here too.
  *
- * A decision is `<id>.json` in the folder of the project that raised it, and
- * the owner's answer to it is `<id>.answer.json` beside it. A read of a folder
- * takes only names of the form `<id>.json` whose id is a `DecisionId`, so an
- * answer file, a switch file or a temporary file is never listed as a
- * decision. A file that doesn't parse is skipped until the next read. The
- * owner's clear deletes closed decisions, each answer file before its
- * decision file.
+ * A decision is `<id>.json` in the folder of the project that raised it, the
+ * owner's answer to it is `<id>.answer.json` beside it, and the claim of the
+ * session that closed it first is `<id>.closed.json`. A read of a folder takes
+ * only names of the form `<id>.json` whose id is a `DecisionId`, so an answer
+ * file, a claim, a switch file or a temporary file is never listed as a
+ * decision. A file that doesn't parse is skipped until the next read, and one
+ * of a shape the reader doesn't know is skipped (`Shape`). The owner's clear
+ * deletes closed decisions: every answer file and claim before any decision
+ * file.
  */
+
+/**
+ * The shape of every file here, recorded in each as `shape`. A surface reads
+ * the shape it writes and the one before it, and skips a file of any other on
+ * its own. A decision, answer or switch file with no `shape` was written
+ * before shapes were recorded, in this same shape, and reads as this one. A
+ * claim (`ClosedFile`) came after them and always records its shape: one with
+ * none isn't the product's.
+ */
+export type Shape = 1
 
 /** Letters, digits and dashes only, so the file name `<id>.json` parses one way. */
 export type DecisionId = string
@@ -35,6 +47,7 @@ export type DecisionOption = {
 
 /** `<id>.json`. Only the lane's live session writes it. */
 export type DecisionFile = {
+  shape: Shape
   id: DecisionId
   /** The project's root folder, as an absolute path. */
   project: string
@@ -62,14 +75,28 @@ export type Scope = 'project' | 'all'
  * project. Missing, the project is on "This project". Written whole and
  * renamed into place, so a read never sees half of it.
  */
-export type ScopeFile = { scope: Scope }
+export type ScopeFile = { shape: Shape; scope: Scope }
 
 /** `<id>.answer.json`. Written once, by a press, and linked into place whole. */
 export type AnswerFile = {
+  shape: Shape
   /** The owner's words: a pressed option's `label`, or what they typed. */
   answer: string
   /** When it was pressed, as an ISO 8601 time. */
   answeredAt: string
+}
+
+/**
+ * `<id>.closed.json`, the claim on closing `<id>`: written once, by a close,
+ * and linked into place whole, so of two sessions closing one decision at once
+ * only the first makes it, and that session records the answer. Its name holds
+ * a dot where `<id>.json` allows none, so no read takes it for a decision. The
+ * close that writes it isn't built yet; Clear history already removes it.
+ */
+export type ClosedFile = {
+  shape: Shape
+  /** The id of the session that closed it first. */
+  sessionId: string
 }
 
 /**

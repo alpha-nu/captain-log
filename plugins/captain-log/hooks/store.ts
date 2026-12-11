@@ -1,9 +1,12 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface as Dollar } from 'claude-code'
-import type { AnswerFile, DecisionEntry, DecisionFile, DecisionId, DecisionStatus, Scope, ScopeFile } from '../types'
+import type { AnswerFile, DecisionEntry, DecisionFile, DecisionId, DecisionStatus, Scope, ScopeFile, Shape } from '../types'
 
 /** A decision's file name: `<id>.json`, the id letters, digits and dashes only. */
 const DECISION_NAME = /^([A-Za-z0-9-]+)\.json$/
+
+/** The shape every file is written in. Its type is the contract's `Shape`, so it can't differ from the extension's. */
+export const SHAPE: Shape = 1
 
 /**
  * A control character other than tab, newline or carriage return: the set the engine's text check refuses as an escape
@@ -64,6 +67,8 @@ export async function allFolders($: Dollar, settings: Settings): Promise<string[
 
 export const decisionPath = (folder: string, id: DecisionId) => `${folder}/${id}.json`
 export const answerPath = (folder: string, id: DecisionId) => `${folder}/${id}.answer.json`
+/** The claim of the session that closed a decision first. Its dot keeps it out of `DECISION_NAME`. */
+export const closedPath = (folder: string, id: DecisionId) => `${folder}/${id}.closed.json`
 /** A project folder's switch. Its leading dot keeps it out of `DECISION_NAME`, so no read takes it for a decision. */
 export const scopePath = (folder: string) => `${folder}/.scope.json`
 
@@ -85,8 +90,18 @@ async function readJson<T>($: Dollar, path: string): Promise<T | null> {
   }
 }
 
+/**
+ * A file, parsed, when its shape is `SHAPE`, or it has none: written before shapes were recorded, it is in this shape,
+ * and reads as it, with `shape` set. Null for a file of any other shape, as for one that doesn't parse.
+ */
+async function readShaped<T extends { shape: Shape }>($: Dollar, path: string): Promise<T | null> {
+  const file = await readJson<Omit<T, 'shape'> & { shape?: unknown }>($, path)
+  if (file === null || (file.shape !== undefined && file.shape !== SHAPE)) return null
+  return { ...file, shape: SHAPE } as T
+}
+
 export async function readDecision($: Dollar, folder: string, id: DecisionId): Promise<DecisionFile | null> {
-  return readJson<DecisionFile>($, decisionPath(folder, id))
+  return readShaped<DecisionFile>($, decisionPath(folder, id))
 }
 
 export async function writeDecision($: Dollar, folder: string, file: DecisionFile): Promise<void> {
@@ -94,7 +109,8 @@ export async function writeDecision($: Dollar, folder: string, file: DecisionFil
 }
 
 /**
- * Every decision in `folder` whose status `keep` takes, each with its answer once one parses and the folder it was read
+ * Every decision in `folder` whose status `keep` takes, each with its answer once one parses in a shape this surface
+ * reads, and the folder it was read
  * from. An entry's id is its file's name, never the id the file records, so a path built from it stays in the folder.
  * Any window may have written the answer, so it is read without its control characters, and every pane, the status
  * line and delivery get it clean.
@@ -108,7 +124,7 @@ async function readFolder($: Dollar, folder: string, keep: (status: DecisionStat
     if (id === undefined) continue
     const file = await readDecision($, folder, id)
     if (file === null || !keep(file.status)) continue
-    const answer = names.has(`${id}.answer.json`) ? await readJson<AnswerFile>($, answerPath(folder, id)) : null
+    const answer = names.has(`${id}.answer.json`) ? await readShaped<AnswerFile>($, answerPath(folder, id)) : null
     entries.push({ ...file, id, folder, answer: answer === null ? null : { ...answer, answer: withoutControls(answer.answer) } })
   }
   return entries
@@ -132,16 +148,17 @@ export async function readClosed($: Dollar, folders: readonly string[]): Promise
 
 /**
  * Deletes the closed decisions `entries` names, each from its own folder, as the owner's clear does: every answer file
- * first, then every decision file. A clear stopped between the two leaves closed decisions with no answer, which the
- * history still lists and the next clear removes; the other order could leave an answer file that no read lists and no
- * clear finds. `-f`: a file already gone, as when the other surface cleared it first, is no error. The entries are
- * those `readClosed` returned, so each id is a file name that matched `DECISION_NAME` and no path leaves its folder. No
- * status is read again: nothing writes a closed decision back. `$.fs` deletes nothing, so `rm` runs, with no shell.
+ * and close's claim first, then every decision file. A clear stopped between the two leaves closed decisions with
+ * neither, which the history still lists and the next clear removes; the other order could leave an answer file or a
+ * claim that no read lists and no clear finds. `-f`: a file already gone, as when the other surface cleared it first, or
+ * a claim no close made, is no error. The entries are those `readClosed` returned, so each id is a file name that
+ * matched `DECISION_NAME` and no path leaves its folder. No status is read again: nothing writes a closed decision
+ * back. `$.fs` deletes nothing, so `rm` runs, with no shell.
  */
 export async function clearClosed($: Dollar, entries: readonly { id: DecisionId; folder: string }[]): Promise<void> {
-  const answers = entries.map(e => answerPath(e.folder, e.id))
+  const beside = entries.flatMap(e => [answerPath(e.folder, e.id), closedPath(e.folder, e.id)])
   const decisions = entries.map(e => decisionPath(e.folder, e.id))
-  for (const paths of [answers, decisions]) {
+  for (const paths of [beside, decisions]) {
     const removed = await $.process.run(['rm', '-f', '--', ...paths])
     if (removed.exitCode !== 0) throw new Error(`the clear stopped: rm exited ${removed.exitCode}: ${removed.stderr.trim()}`)
   }
@@ -149,7 +166,7 @@ export async function clearClosed($: Dollar, entries: readonly { id: DecisionId;
 
 /** The switch in a project's folder: "This project" unless its file says All projects. */
 export async function readScope($: Dollar, folder: string): Promise<Scope> {
-  return (await readJson<ScopeFile>($, scopePath(folder)))?.scope === 'all' ? 'all' : 'project'
+  return (await readShaped<ScopeFile>($, scopePath(folder)))?.scope === 'all' ? 'all' : 'project'
 }
 
 /** This module's switch writes, run one at a time. */
@@ -173,7 +190,7 @@ export function writeScope($: Dollar, folder: string, scope: Scope): Promise<voi
  * so no read sees half of it. `$.fs` renames nothing.
  */
 async function renameScope($: Dollar, folder: string, scope: Scope): Promise<void> {
-  const file: ScopeFile = { scope }
+  const file: ScopeFile = { shape: SHAPE, scope }
   const temp = `${folder}/.scope.${await $.session.id()}.tmp`
   await $.fs.write(temp, `${JSON.stringify(file, null, 2)}\n`)
   const moved = await $.process.run(['mv', '-f', '--', temp, scopePath(folder)])

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdir, open, readdir, readFile, stat, symlink, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
+import type { DecisionFile } from '../../../../plugins/captain-log/types'
 import {
   CONTROL,
   DECISION_NAME,
@@ -16,7 +17,7 @@ import {
   readScope,
   writeScope,
 } from '../core/folder'
-import { withFolder, writeAnswerFile, writeDecisionFile } from './support'
+import { decisionFile, withFolder, writeAnswerFile, writeClaimFile, writeDecisionFile } from './support'
 
 /** The plugin's store, read as text: the extension imports nothing of the plugin's code. */
 const STORE = resolve(__dirname, '../../../../plugins/captain-log/hooks/store.ts')
@@ -58,7 +59,7 @@ test('only `<id>.json` is read as a decision, and one that does not parse is ski
     await writeFile(join(folder, 'notes.txt'), 'not a decision')
     const entries = await readOpen([folder])
     assert.deepEqual(entries.map(e => e.id), ['d1'])
-    assert.deepEqual(entries[0].answer, { answer: 'Hold it', answeredAt: '2026-11-28T10:00:00.000Z' })
+    assert.deepEqual(entries[0].answer, { shape: 1, answer: 'Hold it', answeredAt: '2026-11-28T10:00:00.000Z' })
   }))
 
 test('closed decisions are left out, and the rest come oldest first', () =>
@@ -200,29 +201,36 @@ test('the reads span folders, each entry with the folder it was read from: waiti
     assert.deepEqual((await readClosed([here, there])).map(e => [e.id, e.folder]), [['there-shut', there], ['here-shut', here]])
   }))
 
-test('the switch reads All projects only from {"scope":"all"}: no file, "project" or a file that does not parse is This project', () =>
+test('the switch reads All projects only from scope "all" in shape 1 or no shape: no file, "project", a file that does not parse or one of another shape is This project', () =>
   withFolder(async folder => {
     assert.equal(await readScope(folder), 'project')
-    await writeFile(join(folder, '.scope.json'), '{"scope":"all"}')
+    await writeFile(join(folder, '.scope.json'), '{"shape":1,"scope":"all"}')
     assert.equal(await readScope(folder), 'all')
-    await writeFile(join(folder, '.scope.json'), '{"scope":"project"}')
+    await writeFile(join(folder, '.scope.json'), '{"shape":1,"scope":"project"}')
     assert.equal(await readScope(folder), 'project')
     await writeFile(join(folder, '.scope.json'), '{"scope":')
     assert.equal(await readScope(folder), 'project')
+    // Written before shapes were recorded.
+    await writeFile(join(folder, '.scope.json'), '{"scope":"all"}')
+    assert.equal(await readScope(folder), 'all')
+    for (const shape of ['2', 'null', '"1"']) {
+      await writeFile(join(folder, '.scope.json'), `{"shape":${shape},"scope":"all"}`)
+      assert.equal(await readScope(folder), 'project', `shape ${shape}`)
+    }
   }))
 
 test("the switch is written whole into its project's folder, made if it isn't there, and no temporary file is left", () =>
   withFolder(async main => {
     const folder = join(main, 'my-app')
     await writeScope(folder, 'all')
-    assert.equal(await readFile(join(folder, '.scope.json'), 'utf8'), '{\n  "scope": "all"\n}\n')
+    assert.equal(await readFile(join(folder, '.scope.json'), 'utf8'), '{\n  "shape": 1,\n  "scope": "all"\n}\n')
     assert.equal(await readScope(folder), 'all')
     // A read under way holds the old file: a rename leaves it whole, where a write in place would change it under the
     // reader.
     const reader = await open(join(folder, '.scope.json'))
     try {
       await writeScope(folder, 'project')
-      assert.equal(await reader.readFile('utf8'), '{\n  "scope": "all"\n}\n')
+      assert.equal(await reader.readFile('utf8'), '{\n  "shape": 1,\n  "scope": "all"\n}\n')
     } finally {
       await reader.close()
     }
@@ -236,20 +244,23 @@ test('switch writes in flight at once each use a temporary file of their own: ev
     assert.deepEqual(await readdir(folder), ['.scope.json'])
   }))
 
-test('the clear removes each closed decision and its answer from its own folder and nothing else; a file already gone is no error', () =>
+test('the clear removes each closed decision, its answer and its claim from its own folder and nothing else; a file already gone, or a claim no close made, is no error', () =>
   withFolder(async main => {
     const [here, there] = [join(main, 'my-app'), join(main, 'other')]
     await mkdir(here)
     await mkdir(there)
     await writeDecisionFile(here, 'here-shut', { status: 'closed' })
     await writeAnswerFile(here, 'here-shut', 'Ship it', '2026-11-28T10:00:00.000Z')
+    await writeClaimFile(here, 'here-shut')
     await writeDecisionFile(there, 'there-shut', { status: 'closed' })
     await writeDecisionFile(here, 'waiting')
     await writeAnswerFile(here, 'waiting', 'Hold it', '2026-11-28T10:00:00.000Z')
-    await writeFile(join(here, '.scope.json'), '{"scope":"all"}')
+    // Claimed, and not yet marked closed: as a close caught between its claim and its write leaves it.
+    await writeClaimFile(here, 'waiting')
+    await writeFile(join(here, '.scope.json'), '{"shape":1,"scope":"all"}')
     const shut = await readClosed([here, there])
     await clearClosed(shut)
-    assert.deepEqual((await readdir(here)).sort(), ['.scope.json', 'waiting.answer.json', 'waiting.json'])
+    assert.deepEqual((await readdir(here)).sort(), ['.scope.json', 'waiting.answer.json', 'waiting.closed.json', 'waiting.json'])
     assert.deepEqual(await readdir(there), [])
     await clearClosed(shut)
   }))
@@ -268,17 +279,59 @@ test("an entry's id is its file's name, not the id the file records, so the clea
     assert.deepEqual(await readdir(there), ['kept.json'])
   }))
 
-test('the clear removes every answer before any decision, one at a time: the first it cannot remove stops it, every decision kept', () =>
+test('the clear removes every answer and claim before any decision, one at a time: the first it cannot remove stops it, every decision kept', () =>
   withFolder(async folder => {
     await writeDecisionFile(folder, 'd1', { status: 'closed' })
     await writeDecisionFile(folder, 'd2', { status: 'closed' })
     await writeAnswerFile(folder, 'd2', 'Ship it', '2026-11-28T10:00:00.000Z')
+    await writeClaimFile(folder, 'd2')
     await writeDecisionFile(folder, 'd3', { status: 'closed' })
     await writeAnswerFile(folder, 'd3', 'Hold it', '2026-11-28T10:00:00.000Z')
+    await writeClaimFile(folder, 'd3')
     // A directory where d1's answer file would be: removing it without `recursive` fails, and the clear stops there,
-    // before d3's answer.
+    // before d3's answer and claim.
     await mkdir(join(folder, 'd1.answer.json'))
     const entries = [{ id: 'd2', folder }, { id: 'd1', folder }, { id: 'd3', folder }]
     await assert.rejects(clearClosed(entries), { code: 'ERR_FS_EISDIR' })
-    assert.deepEqual((await readdir(folder)).sort(), ['d1.answer.json', 'd1.json', 'd2.json', 'd3.answer.json', 'd3.json'])
+    assert.deepEqual((await readdir(folder)).sort(), [
+      'd1.answer.json', 'd1.json', 'd2.json', 'd3.answer.json', 'd3.closed.json', 'd3.json',
+    ])
+  }))
+
+test('a clear stopped at a decision file has removed every answer and claim it names first', () =>
+  withFolder(async folder => {
+    for (const id of ['d1', 'd2']) {
+      await writeAnswerFile(folder, id, 'Ship it', '2026-11-28T10:00:00.000Z')
+      await writeClaimFile(folder, id)
+    }
+    await writeDecisionFile(folder, 'd2', { status: 'closed' })
+    // A directory where d1's decision file would be: the clear stops at the first decision it removes.
+    await mkdir(join(folder, 'd1.json'))
+    await assert.rejects(clearClosed([{ id: 'd1', folder }, { id: 'd2', folder }]), { code: 'ERR_FS_EISDIR' })
+    assert.deepEqual((await readdir(folder)).sort(), ['d1.json', 'd2.json'])
+  }))
+
+test('a file with no shape, written before shapes were recorded, reads as shape 1; one of any other shape is skipped on its own', () =>
+  withFolder(async folder => {
+    /** A decision's file as a lane wrote it before shapes were recorded. */
+    const unshaped = (id: string, fields: Partial<DecisionFile>) => {
+      const { shape: _, ...file } = decisionFile(id, fields)
+      return JSON.stringify(file)
+    }
+    await writeFile(join(folder, 'before.json'), unshaped('before', { raisedAt: '2026-11-28T07:00:00.000Z' }))
+    await writeFile(join(folder, 'before.answer.json'), JSON.stringify({ answer: 'Hold it', answeredAt: '2026-11-28T10:00:00.000Z' }))
+    await writeFile(join(folder, 'newer.json'), JSON.stringify({ ...decisionFile('newer'), shape: 2 }))
+    await writeFile(join(folder, 'texted.json'), JSON.stringify({ ...decisionFile('texted'), shape: '1' }))
+    await writeFile(join(folder, 'nulled.json'), JSON.stringify({ ...decisionFile('nulled'), shape: null }))
+    // Its own file is known; only its answer, of another shape, is skipped.
+    await writeDecisionFile(folder, 'kept')
+    await writeFile(join(folder, 'kept.answer.json'), JSON.stringify({ shape: 2, answer: 'Ship it', answeredAt: '2026-11-28T10:00:00.000Z' }))
+    await writeFile(join(folder, 'shut-before.json'), unshaped('shut-before', { status: 'closed' }))
+    await writeFile(join(folder, 'shut-newer.json'), JSON.stringify({ ...decisionFile('shut-newer', { status: 'closed' }), shape: 2 }))
+
+    assert.deepEqual((await readOpen([folder])).map(e => [e.id, e.shape, e.answer]), [
+      ['before', 1, { shape: 1, answer: 'Hold it', answeredAt: '2026-11-28T10:00:00.000Z' }],
+      ['kept', 1, null],
+    ])
+    assert.deepEqual((await readClosed([folder])).map(e => [e.id, e.shape]), [['shut-before', 1]])
   }))

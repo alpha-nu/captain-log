@@ -6,9 +6,9 @@ import { readAll, writeDecision } from './store'
 /**
  * `captain-log.list`, written only here. pane.tsx reads it through an atom of its
  * own, since the validator takes a state source only from the reading file:
- * that atom's key and shape tag must stay this one's, 'list-2'.
+ * that atom's key and shape tag must stay this one's, 'list-3'.
  */
-const list = atom({ plugin: 'captain-log', key: 'list' } as const, [] as DecisionEntry[], { shape: 'list-2' })
+const list = atom({ plugin: 'captain-log', key: 'list' } as const, [] as DecisionEntry[], { shape: 'list-3' })
 
 /** Every 30 seconds, as the spec sets the read. */
 export const READ_EVERY_MS = 30_000

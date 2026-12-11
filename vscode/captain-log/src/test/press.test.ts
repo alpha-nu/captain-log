@@ -26,9 +26,9 @@ test("an option's press sends its label as the read of the decision file has it,
     assert.notEqual(bytes[0], 0xef, 'no byte-order mark')
     const text = bytes.toString('utf8')
     const answer = JSON.parse(text) as AnswerFile
-    assert.deepEqual(Object.keys(answer), ['answer', 'answeredAt'])
+    assert.deepEqual(Object.keys(answer), ['shape', 'answer', 'answeredAt'])
     assert.equal(answer.answer, OPTIONS[1].label)
-    assert.equal(text, `${JSON.stringify({ answer: OPTIONS[1].label, answeredAt: answer.answeredAt }, null, 2)}\n`)
+    assert.equal(text, `${JSON.stringify({ shape: 1, answer: OPTIONS[1].label, answeredAt: answer.answeredAt }, null, 2)}\n`)
     assert.equal(new Date(answer.answeredAt).toISOString(), answer.answeredAt)
     assert.ok(before <= answer.answeredAt && answer.answeredAt <= after)
     assert.deepEqual(outcome, { kind: 'answered', answer })
@@ -154,7 +154,7 @@ test('a temporary name already taken is refused, and the answer it shares stays 
     const before = await readFile(join(folder, 'd1.answer.json'))
 
     const outcome = await record(folder, 'd1', 'Second', temp)
-    assert.deepEqual(outcome, { kind: 'lost', answer: { answer: 'First', answeredAt: '2026-11-28T10:00:00.000Z' } })
+    assert.deepEqual(outcome, { kind: 'lost', answer: { shape: 1, answer: 'First', answeredAt: '2026-11-28T10:00:00.000Z' } })
     assert.deepEqual(await readFile(join(folder, 'd1.answer.json')), before)
     // Not this press's file, so not this press's to remove.
     assert.deepEqual(await names(folder), ['d1.answer.json', 'd1.answer.reused.tmp', 'd1.json'])
@@ -178,7 +178,7 @@ test('a press that fails with an answer file there is lost, whatever the error; 
     try {
       assert.deepEqual(await press(read(folder, 'given'), { option: 0 }), {
         kind: 'lost',
-        answer: { answer: 'From elsewhere', answeredAt: '2026-11-28T10:00:00.000Z' },
+        answer: { shape: 1, answer: 'From elsewhere', answeredAt: '2026-11-28T10:00:00.000Z' },
       })
       const failed = await press(read(folder, 'unanswered'), { option: 0 })
       assert.equal(failed.kind, 'failed')

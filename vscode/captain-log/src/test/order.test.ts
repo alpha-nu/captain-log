@@ -8,7 +8,7 @@ import { decisionFile, withFolder, writeAnswerFile, writeDecisionFile } from './
 const entry = (id: string, lane: string, project: string, answered = false): DecisionEntry => ({
   ...decisionFile(id, { lane, project }),
   folder: '/decisions/my-app',
-  answer: answered ? { answer: 'Ship it', answeredAt: '2026-11-28T12:00:00.000Z' } : null,
+  answer: answered ? { shape: 1, answer: 'Ship it', answeredAt: '2026-11-28T12:00:00.000Z' } : null,
 })
 
 test("this window's project comes first, then the rest, each group oldest first", () =>

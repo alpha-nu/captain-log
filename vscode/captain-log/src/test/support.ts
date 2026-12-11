@@ -22,6 +22,7 @@ export const OPTIONS: DecisionFile['options'] = [
 /** A decision as a lane writes it, with `fields` over the defaults. */
 export function decisionFile(id: string, fields: Partial<DecisionFile> = {}): DecisionFile {
   return {
+    shape: 1,
     id,
     project: '/projects/my-app',
     lane: 'backend',
@@ -42,5 +43,10 @@ export async function writeDecisionFile(folder: string, id: string, fields: Part
 
 /** Writes an answer file into the folder, as another window's press would have linked it. */
 export async function writeAnswerFile(folder: string, id: string, answer: string, answeredAt: string): Promise<void> {
-  await writeFile(join(folder, `${id}.answer.json`), `${JSON.stringify({ answer, answeredAt }, null, 2)}\n`)
+  await writeFile(join(folder, `${id}.answer.json`), `${JSON.stringify({ shape: 1, answer, answeredAt }, null, 2)}\n`)
+}
+
+/** Writes a close's claim into the folder, as the session that closed first would have linked it. */
+export async function writeClaimFile(folder: string, id: string, sessionId = 'S1'): Promise<void> {
+  await writeFile(join(folder, `${id}.closed.json`), `${JSON.stringify({ shape: 1, sessionId }, null, 2)}\n`)
 }

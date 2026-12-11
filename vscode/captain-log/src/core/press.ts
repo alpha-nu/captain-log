@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { access, link, unlink, writeFile } from 'node:fs/promises'
 import type { AnswerFile, DecisionEntry } from '../../../../plugins/captain-log/types'
-import { answerPath, readAnswer, readDecision, withoutControls } from './folder'
+import { SHAPE, answerPath, readAnswer, readDecision, withoutControls } from './folder'
 
 /**
  * What the owner pressed: an option, by its index in the decision's `options` in the file's order (each button carries
@@ -14,10 +14,13 @@ export type Outcome =
   | { kind: 'none' }
   /**
    * The answer file is linked: by this press, with its words, or by an earlier press in this window, read back (null
-   * only if that file no longer parses).
+   * only if that file no longer parses, or is of a shape this window doesn't read).
    */
   | { kind: 'answered'; answer: AnswerFile | null }
-  /** Another window answered first: its answer, read back, or null when that file doesn't parse. */
+  /**
+   * Another window answered first: its answer, read back, or null when that file doesn't parse or is of a shape this
+   * window doesn't read.
+   */
   | { kind: 'lost'; answer: AnswerFile | null }
   /** Its lane closed the decision before the press: nothing was linked. */
   | { kind: 'closed-before' }
@@ -46,7 +49,8 @@ export function tempPath(folder: string, id: string): string {
  *
  * The decision's file is read again first, for its status alone: the list may be a read old, so its lane may have
  * closed it since, and an answer to it would never be delivered, so nothing is linked. A file caught mid-write reads
- * as null, as a lane's own rewrite of it looks, and the press goes on, so no answer is dropped.
+ * as null, as a lane's own rewrite of it looks, and the press goes on, so no answer is dropped. A file of a shape this
+ * window doesn't read reads as null too, and the press goes on alike.
  */
 export async function press(entry: Pick<DecisionEntry, 'id' | 'options' | 'folder'>, words: Words): Promise<Outcome> {
   const { id, folder } = entry
@@ -77,7 +81,7 @@ export async function press(entry: Pick<DecisionEntry, 'id' | 'options' | 'folde
  */
 export async function record(folder: string, id: string, text: string, temp: string): Promise<Outcome> {
   const target = answerPath(folder, id)
-  const answer: AnswerFile = { answer: text, answeredAt: new Date().toISOString() }
+  const answer: AnswerFile = { shape: SHAPE, answer: text, answeredAt: new Date().toISOString() }
   let written = false
   try {
     await writeFile(temp, `${JSON.stringify(answer, null, 2)}\n`, { flag: 'wx' })

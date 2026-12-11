@@ -172,7 +172,7 @@ test("each card's words, exactly: answered, closed without an answer, and answer
       ],
       recommended: 'One list, all projects',
     },
-    { answer: 'One list, all projects', answeredAt: at(10, 27, 14, 31) },
+    { shape: 1, answer: 'One list, all projects', answeredAt: at(10, 27, 14, 31) },
   )
   const unanswered = closed('rotate-keys', {
     lane: 'infra',
@@ -195,7 +195,7 @@ test("each card's words, exactly: answered, closed without an answer, and answer
       options: [{ label: "Captain's Log", changes: 'The pane is titled so.' }],
       recommended: "Captain's Log",
     },
-    { answer: "Captain's Log", answeredAt: at(10, 28, 18, 5) },
+    { shape: 1, answer: "Captain's Log", answeredAt: at(10, 28, 18, 5) },
   )
   assert.deepEqual(historyOf([answered, unanswered, single], 1, 'all').cards, [
     {
@@ -229,6 +229,7 @@ test("each card's words, exactly: answered, closed without an answer, and answer
 
   // A decision's words come out as written, markup included: the page draws them as text.
   const marked = closed('marked', { question: 'Ship <the> "widget" & co?\nSay which.' }, {
+    shape: 1,
     answer: '<script>alert("x")</script>',
     answeredAt: at(10, 30, 17, 20),
   })
@@ -241,7 +242,7 @@ test("each card's words, exactly: answered, closed without an answer, and answer
 test('"Not picked" compares trimmed text: an option\'s words pick it, and a typed answer that is no option picks none', () => {
   // OPTIONS: "Ship it", "  Hold <it> & “wait” " (spaces either end), "Ask again".
   const detail = (answer: string) =>
-    historyOf([closed('d1', {}, { answer, answeredAt: at(10, 30, 9, 0) })], 1, 'all').cards[0].detail
+    historyOf([closed('d1', {}, { shape: 1, answer, answeredAt: at(10, 30, 9, 0) })], 1, 'all').cards[0].detail
   assert.equal(detail('Ship it'), `Nov 30, 09:00 · Not picked: ${OPTIONS[1].label}, Ask again`)
   assert.equal(detail('   Ship it\t'), `Nov 30, 09:00 · Not picked: ${OPTIONS[1].label}, Ask again`)
   // The label's spaces are its own; trimmed, it is the typed words.
@@ -257,7 +258,7 @@ test('"Not picked" compares trimmed text: an option\'s words pick it, and a type
     historyOf([closed('d3', { recommended: 'Ask again' })], 1, 'all').cards[0].detail,
     `Not picked: Ship it, ${OPTIONS[1].label}, Ask again`,
   )
-  const pickedFirst = closed('d4', { recommended: 'Ask again' }, { answer: 'Ship it', answeredAt: at(10, 30, 9, 0) })
+  const pickedFirst = closed('d4', { recommended: 'Ask again' }, { shape: 1, answer: 'Ship it', answeredAt: at(10, 30, 9, 0) })
   assert.equal(historyOf([pickedFirst], 1, 'all').cards[0].detail, `Nov 30, 09:00 · Not picked: ${OPTIONS[1].label}, Ask again`)
 })
 
