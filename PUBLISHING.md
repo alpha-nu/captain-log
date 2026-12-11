@@ -44,8 +44,8 @@ Anything not checked against them says so.
 | Step | Who | What |
 |---|---|---|
 | 1 | Owner | Decisions |
-| 2 | Agent | Replace the work names, in the files the push would publish |
-| 3 | Agent, then owner | Start the history again, in a new GitHub repository (ruled 2026-12-11) |
+| 2 | Agent | Replace the work names, in the files the push would publish: done 2026-12-11 |
+| 3 | Owner | Start the history again, in a new GitHub repository: done 2026-12-11 |
 | 4 | Agent | The listings: the extension's, the plugin's and the marketplace's |
 | 5 | Owner | Push `main` to GitHub |
 | 6 | Agent, then owner | Try installing the plugin from GitHub, put that command in the READMEs; owner pushes again |
@@ -59,23 +59,27 @@ Anything not checked against them says so.
 Three of these can change the product: which systems, Team and Enterprise users, and what holds for older files.
 Each is ruled below (the owner, 2026-12-08), and any work they add is built before step 4.
 
-- **A licence.** There is none yet. Open VSX refuses an extension without one ("This extension cannot be accepted
-  because it has no license"), and the plugin directory refuses a plugin without one. MIT is the usual choice for a
-  small free tool. **Ruled 2026-12-08: MIT** (the owner's pick), with the copyright line naming alpha-nu.
+- **A licence.** Open VSX refuses an extension without one ("This extension cannot be accepted because it has no
+  license"), and the plugin directory refuses a plugin without one. MIT is the usual choice for a small free tool.
+  **Ruled 2026-12-08: MIT** (the owner's pick). Since 2026-12-11 the repository's root holds GitHub's MIT `LICENSE`,
+  the new repository's first commit; its copyright line names the owner, not `alpha-nu`.
 - **The repository's name on GitHub:** `alpha-nu/captain-log`, which the owner created; it is public, and it is
   `origin`. Step 4 writes its URL into `package.json` and `plugin.json`. `<owner>/<repo>` in the steps below stands
   for it.
 - **The work names.** Tests, doc comments and these documents used the owner's work project names and a work path as
   examples, and named the owner's team skill. Step 2 replaced them on 2026-12-11 with neutral names (`my-app`,
   `My.App`, `other-app`; the owner's pick, "my-app style"). Step 3 left the old history, which held them, behind.
-- **The commit email.** Every commit carries the git identity set in this repository, email included, and pushing
-  publishes it. GitHub offers a private no-reply address instead. **Ruled 2026-12-11: keep the address the earlier
-  commits carried** (the owner's pick, over the no-reply address, when step 3 started the history again).
-- **Whether PUBLISHING.md ships.** It is notes for agents and the owner. After step 2 nothing in it is private.
-  Git ignores TODO.md and CLAUDE.md, and no commit carries them since step 3 started the history again (the owner
-  ruled TODO.md out of the commit history too: "SHOULD NOT BE PART OF THE REPO or the commit history"). If
-  PUBLISHING.md ships, its
-  references to them point at files the repository doesn't have: replace each with what it cites, or drop it.
+- **The commit email.** Every commit carries its author's name and email, and pushing publishes them. GitHub offers
+  a private no-reply address instead. **Ruled 2026-12-11: keep the owner's personal email** (the owner's pick, over
+  the no-reply address, when step 3 started the history again). Since then this repository sets no git identity of
+  its own, so commits take the machine's global one. The licence's commit, made by GitHub, carries the no-reply
+  address.
+- **Whether PUBLISHING.md ships.** It is notes for agents and the owner, and it has been public since the 2026-12-11
+  push; after step 2 nothing in it is private. Git ignores TODO.md and CLAUDE.md, and no commit carries them since
+  step 3 started the history again (the owner ruled TODO.md out of the commit history too: "SHOULD NOT BE PART OF
+  THE REPO or the commit history"). So its references to them point at files the repository doesn't have. Still to
+  decide: keep it, replacing each reference with what it cites or dropping it, or take it out of git as TODO.md was
+  (its copy in the history stays).
 - **How plugin versions are numbered.**
   - **Keep `version` in `plugin.json` and raise it for each release (recommended).** People who installed from GitHub
     stay on their version until the number changes. `claude plugin validate --strict` and `claude plugin tag` need
@@ -152,11 +156,12 @@ earlier ones held: the work names, the old TODO.md, and the agents' old notes as
 Force-pushing wasn't enough either: GitHub's docs ("Removing sensitive data from a repository") say the old commits
 stay reachable by anyone who knows their hash until GitHub Support purges them. The old repository had no forks.
 
-1. The agent made one new first commit from the cleaned files, with the same commit email (step 1), and kept the old
-   history on a local branch, `old-history`, which is never pushed.
-2. The owner deletes the old repository on GitHub, then makes it again: public, the same name, and empty (no README,
-   licence or `.gitignore`, so the first push isn't refused).
-3. The owner pushes `main` alone (step 5).
+Done on 2026-12-11, by the owner:
+
+1. deleted the old repository on GitHub, and the local `.git` folder, so no copy of the old history is kept;
+2. made the repository again (public, the same name), with GitHub's MIT `LICENSE` as its first commit;
+3. started the local history again with one commit of the cleaned files, put it on top of the licence's commit
+   (`git rebase origin/main`), and pushed `main`.
 
 An agent never rewrites history on its own. It does so only on the owner's explicit instruction, or the owner does it.
 Only the owner pushes.
@@ -181,10 +186,10 @@ The Marketplace page and the Open VSX page are both built from `package.json` an
   - raise `version` for the release. An agent may, as part of a release the owner ordered.
   - `displayName` ("Captain's Log") and `name` must be unique on the Marketplace. Not checked: search the Marketplace
     and Open VSX before step 9.
-- **LICENSE file:** the MIT licence's text, with the copyright line naming alpha-nu (step 1). Put one in
+- **LICENSE file:** the repository root's `LICENSE` (step 1), the one GitHub shows. Put a copy in
   `vscode/captain-log/` itself: `vsce` looks for it only in the extension's own folder, after `.vscodeignore` has
-  filtered the files. `--skip-license` is about this file, not the `license` field: with the field set and no file, the
-  warning stays. Put one at the repository root too, for GitHub.
+  filtered the files. `--skip-license` is about that copy, not the `license` field: with the field set and no file
+  there, the warning stays.
 - **`.vscodeignore` keeps only what it names.** It starts with `**` and then lists the files to keep. `vsce` adds back
   only `package.json` and the README. So add `!LICENSE`, and a keep-line naming the listing icon's exact path, for
   example `!media/icon.png`: `!media/*.svg` doesn't cover a PNG, and an icon the package leaves out is an error, not
@@ -255,16 +260,16 @@ that it supports macOS and Linux only (step 1).
 
 ### The packaging flags
 
-Once the LICENSE file and `repository` exist, drop `--skip-license --allow-missing-repository` everywhere they appear:
+Once `vscode/captain-log/LICENSE` and the `repository` field exist, drop `--skip-license --allow-missing-repository`
+everywhere they appear:
 
 - README.md, "Installing the VS Code extension";
 - `vscode/captain-log/README.md`, with its sentence explaining them.
 
 ## 5. Push (owner)
 
-The GitHub repository is public, and it is `origin` (made again in step 3). The owner pushes `main` alone
-(`git push origin main`), never `--all` or `--mirror`: the local `old-history` branch must never reach GitHub. Agents
-never push; an agent tells the owner when `main` has commits to push.
+The GitHub repository is public, and it is `origin` (made again in step 3); `main` follows `origin/main`. The owner
+pushes. Agents never push; an agent tells the owner when `main` has commits to push.
 
 The plugin directory needs the repository public before the listing goes live, and it is. (A private one would need the
 Claude GitHub App installed, and the owner's agreement to its source being uploaded to Anthropic.) Push before
