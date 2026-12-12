@@ -111,8 +111,6 @@ const CLOSED = {
   byYou: (id: string) =>
     `Decision ${id} is already closed: you closed it, so you record the answer if you haven't yet.`,
   unanswered: (id: string) => `Closed decision ${id}. It had no answer, so there is nothing to record.`,
-  before: (id: string) =>
-    `Decision ${id} was already closed, and whoever closed it recorded the answer. Don't record it again.`,
 }
 
 /**
@@ -193,9 +191,8 @@ export function serveTools(on: On, settings: Settings): void {
     const me = await $.session.id()
     // Already closed: refused, and the claim says who records the answer.
     if (file.status === 'closed') {
-      const claim = await readClaim($, dir, id)
-      if (claim === 'none') return { deny: CLOSED.before(id) }
-      return { deny: claim.by === me ? CLOSED.byYou(id) : CLOSED.byAnother(id, file.lane) }
+      const by = await readClaim($, dir, id)
+      return { deny: by === me ? CLOSED.byYou(id) : CLOSED.byAnother(id, file.lane) }
     }
     // Closing is the claim: of two sessions closing at once only one links it, and only that one records the answer.
     const mine = await claimClose($, dir, id, me)

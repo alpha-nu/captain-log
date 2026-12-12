@@ -172,12 +172,9 @@ export async function clearClosed($: Dollar, entries: readonly { id: DecisionId;
   }
 }
 
-/** Who closed a decision first: the session its claim names, or `none` for one closed before claims were made. */
-export type Claim = { by: string } | 'none'
-
-export async function readClaim($: Dollar, folder: string, id: DecisionId): Promise<Claim> {
-  const claim = await readShaped<ClosedFile>($, closedPath(folder, id))
-  return claim === null ? 'none' : { by: claim.sessionId }
+/** The session that closed a decision first, as its claim names it; null when there is no claim. */
+export async function readClaim($: Dollar, folder: string, id: DecisionId): Promise<string | null> {
+  return (await readShaped<ClosedFile>($, closedPath(folder, id)))?.sessionId ?? null
 }
 
 /**

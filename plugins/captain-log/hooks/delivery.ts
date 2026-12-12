@@ -32,8 +32,7 @@ export function refresh($: Dollar, folders: readonly string[], deliver = true): 
 
 /**
  * One read: every decision that isn't closed, for the list, and this session's closed decisions not yet sent, for
- * delivery alone. An answer is sent to the session that raised its decision once (`sentAt`); one marked `delivered`
- * was sent before `sentAt` was recorded.
+ * delivery alone. An answer is sent to the session that raised its decision once (`sentAt`).
  */
 async function pass($: Dollar, folders: readonly string[], deliver: boolean): Promise<void> {
   const me = await $.session.id()
@@ -41,7 +40,7 @@ async function pass($: Dollar, folders: readonly string[], deliver: boolean): Pr
   const entries: DecisionEntry[] = []
   for (const entry of read) {
     const due = deliver && entry.answer !== null && entry.sessionId === me && entry.sentAt === undefined
-    const sent = due && entry.status !== 'delivered' ? await send($, entry, me) : null
+    const sent = due ? await send($, entry, me) : null
     const shown = sent ?? entry
     if (shown.status !== 'closed') entries.push(shown)
   }
@@ -50,8 +49,8 @@ async function pass($: Dollar, folders: readonly string[], deliver: boolean): Pr
 
 /**
  * Sends `entry`'s answer to this session, its raiser, and returns the entry as written, or null when nothing is sent.
- * A decision another session of the lane closed first is sent too, saying not to record it; one this session closed,
- * or one closed before claims were made, is not. `sentAt` goes on disk before the turn is asked for: the turn starts
+ * A decision another session of the lane closed first is sent too, saying not to record it; one this session closed
+ * is not. `sentAt` goes on disk before the turn is asked for: the turn starts
  * only once the session is idle, and a read before then must not ask again.
  */
 async function send($: Dollar, entry: DecisionEntry, me: string): Promise<DecisionEntry | null> {
@@ -59,8 +58,7 @@ async function send($: Dollar, entry: DecisionEntry, me: string): Promise<Decisi
   if (answer === null) return null
   const another = file.status === 'closed'
   if (another) {
-    const claim = await readClaim($, folder, file.id)
-    if (claim === 'none' || claim.by === me) return null
+    if ((await readClaim($, folder, file.id)) === me) return null
   }
   const written = {
     ...file,

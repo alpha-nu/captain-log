@@ -178,7 +178,6 @@ const CLOSED = {
     `Decision ${id} was already closed by another session of lane ${lane}, which records the answer. Don't record it again.`,
   unanswered: (id: string) => `Closed decision ${id}. It had no answer, so there is nothing to record.`,
   byYou: (id: string) => `Decision ${id} is already closed: you closed it, so you record the answer if you haven't yet.`,
-  before: (id: string) => `Decision ${id} was already closed, and whoever closed it recorded the answer. Don't record it again.`,
 }
 
 test('a raised decision is a file of its own in the folder the setting names', withFolder, async ($, on) => {
@@ -881,14 +880,11 @@ test('close_decision refuses a decision already closed, says who records its ans
   claim(w, 'by-another', PROJECT, 'S2')
   decision(w, 'by-me', closed)
   claim(w, 'by-me', PROJECT, 'S1')
-  // Closed in the order before claims: its closer recorded the answer.
-  decision(w, 'unclaimed', closed)
   const before = [...w.files]
 
   const refusals: [string, string][] = [
     ['by-another', CLOSED.byAnother('by-another', 'backend')],
     ['by-me', CLOSED.byYou('by-me')],
-    ['unclaimed', CLOSED.before('unclaimed')],
   ]
   for (const [id, text] of refusals) {
     expect(await $.tool.call({ tool: CLOSE, id, lane: 'backend' })).toMatchObject({ isError: true, text })
@@ -975,21 +971,17 @@ test('an answer to a decision another session of the lane closed first is sent o
   expect(w.lists.at(-1)).toEqual([])
 })
 
-test('no answer is sent for a decision this session closed, one closed before claims were made, or one marked delivered before sends were recorded', withFolder, async ($, on) => {
+test('no answer is sent for a decision this session closed', withFolder, async ($, on) => {
   const w = world(on)
   await $.session.start(START)
   const mine = await raise($)
   answer(w, mine, 'Hold it')
   await $.tool.call({ tool: CLOSE, id: mine, lane: 'backend' })
-  decision(w, 'unclaimed', { status: 'closed', sessionId: 'S1' })
-  w.files.set(`${PROJECT}/unclaimed.answer.json`, JSON.stringify({ shape: 1, answer: 'Ship it', answeredAt: '2026-11-28T12:00:00.000Z' }))
-  decision(w, 'sent-before', { status: 'delivered', sessionId: 'S1' })
-  w.files.set(`${PROJECT}/sent-before.answer.json`, JSON.stringify({ shape: 1, answer: 'Ship it', answeredAt: '2026-11-28T12:00:00.000Z' }))
   const before = [...w.files]
   await w.clock.advance(30_000)
   await w.clock.advance(30_000)
   expect(w.turns).toEqual([])
   expect([...w.files]).toEqual(before)
-  expect(w.lists.at(-1)!.map(d => d.id)).toEqual(['sent-before'])
+  expect(w.lists.at(-1)).toEqual([])
 })
 
