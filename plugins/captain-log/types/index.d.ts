@@ -32,9 +32,11 @@ export type DecisionId = string
 
 /**
  * What the decision's own file says. A decision is answered when its answer
- * file exists; the raising lane writes `delivered` before the answer's turn
- * starts, so a later read never submits it again, and `closed` when the lane
- * has recorded the answer. A closed decision leaves the list for the history.
+ * file exists; the raising session's delivery writes `sentAt`, and
+ * `delivered` over `open`, before the answer's turn starts, so a later read
+ * never submits it again. A session of the lane writes `closed` once its claim
+ * is made (`ClosedFile`), before the answer is recorded. A closed decision
+ * leaves the list for the history.
  */
 export type DecisionStatus = 'open' | 'delivered' | 'closed'
 
@@ -45,7 +47,7 @@ export type DecisionOption = {
   changes: string
 }
 
-/** `<id>.json`. Only the lane's live session writes it. */
+/** `<id>.json`, written by the raise, the raising session's delivery and the close. */
 export type DecisionFile = {
   shape: Shape
   id: DecisionId
@@ -65,6 +67,11 @@ export type DecisionFile = {
   status: DecisionStatus
   /** When its lane closed it, as an ISO 8601 time; set when its lane closes it. */
   closedAt?: string
+  /**
+   * When the raising session's delivery sent it the owner's answer, as an ISO
+   * 8601 time: set once, whatever the status, so the answer is sent once.
+   */
+  sentAt?: string
 }
 
 /** What a project's list shows: its own folder, or every project's. */
@@ -90,8 +97,7 @@ export type AnswerFile = {
  * `<id>.closed.json`, the claim on closing `<id>`: written once, by a close,
  * and linked into place whole, so of two sessions closing one decision at once
  * only the first makes it, and that session records the answer. Its name holds
- * a dot where `<id>.json` allows none, so no read takes it for a decision. The
- * close that writes it isn't built yet; Clear history already removes it.
+ * a dot where `<id>.json` allows none, so no read takes it for a decision.
  */
 export type ClosedFile = {
   shape: Shape

@@ -104,10 +104,10 @@ export async function readAnswer(folder: string, id: string): Promise<AnswerFile
 
 /**
  * Every decision in `folder` whose status `keep` takes, each with its answer once one parses in a shape this surface
- * reads, and the folder it was read
- * from. An entry's id is its file's name, never the id the file records, so a path built from it stays in the folder,
- * as in the plugin's read. A folder that isn't there reads as empty and is left uncreated, as the plugin's read leaves it: a path typed
- * into Settings is saved at each pause, and every half-typed prefix would otherwise become a folder.
+ * reads, and the folder it was read from. An entry's id is its file's name, never the id the file records, so a path
+ * built from it stays in the folder, as in the plugin's read. A folder that isn't there reads as empty and is left
+ * uncreated, as the plugin's read leaves it: a path typed into Settings is saved at each pause, and every half-typed
+ * prefix would otherwise become a folder.
  */
 async function readFolder(folder: string, keep: (status: DecisionFile['status']) => boolean): Promise<DecisionEntry[]> {
   let names: Set<string>

@@ -12,6 +12,7 @@ const PROJECT = `${FOLDER}/my-app`
 const OTHER = `${FOLDER}/other`
 const RAISE = 'mcp__captain-log__raise_decision'
 const CLOSE = 'mcp__captain-log__close_decision'
+const LIST = 'mcp__captain-log__list_decisions'
 
 const OPTIONS = [
   { label: 'Ship it', changes: 'It goes out today.' },
@@ -42,6 +43,9 @@ function world(on: On) {
   const hold = new Set<string>()
   // While set, a write that marks a decision delivered is refused; a listing of a path in `lists` is refused.
   const refuse = { delivered: false, lists: new Set<string>() }
+  const runs: string[][] = []
+  // The next `ln` first runs `before`, as another session acting between a close's read and its link.
+  const linking = { before: null as (() => void) | null }
 
   mock.env(on, { HOME })
   const clock = mock.clock(on)
@@ -65,9 +69,32 @@ function world(on: On) {
   })
   on('fs.write', (_, e) => {
     touched.push(e.path)
-    if (refuse.delivered && JSON.parse(e.text).status === 'delivered') return { deny: 'EACCES' }
+    if (refuse.delivered && e.path.endsWith('.json') && JSON.parse(e.text).status === 'delivered') return { deny: 'EACCES' }
     files.set(e.path, e.text)
     return { value: undefined }
+  })
+  // `ln` links as the system's: it refuses a target that exists and a source that doesn't. `rm` removes each operand.
+  on('process.run', (_, e) => {
+    runs.push([...e.argv])
+    const [cmd, ...args] = e.argv
+    const done = (exitCode: number, stderr = '') => ({ value: { exitCode, stdout: '', stderr, isStdoutTruncated: false, isStderrTruncated: false } })
+    if (cmd === 'ln') {
+      if (args.length !== 2 || args.some(a => a.startsWith('-'))) return done(64, 'usage: ln source_file target_file')
+      const [from, to] = args as [string, string]
+      const before = linking.before
+      linking.before = null
+      before?.()
+      if (!files.has(from)) return done(1, `ln: ${from}: No such file or directory`)
+      if (files.has(to)) return done(1, `ln: ${to}: File exists`)
+      files.set(to, files.get(from)!)
+      return done(0)
+    }
+    if (cmd === 'rm') {
+      const end = args.indexOf('--')
+      for (const p of end < 0 ? args.filter(a => !a.startsWith('-')) : args.slice(end + 1)) files.delete(p)
+      return done(0)
+    }
+    return done(127, `${cmd}: not in this world`)
   })
   on('session.id', () => ({ value: session.id }))
   on('session.root', () => ({ value: session.root }))
@@ -98,7 +125,7 @@ function world(on: On) {
     if (e.plugin === 'captain-log' && e.key === 'list') lists.push(unshape(e.value))
     return next(e)
   })
-  return { files, links, touched, turns, origins, logs, lists, statuses, registered, session, release, hold, refuse, clock }
+  return { files, links, touched, turns, origins, logs, lists, statuses, registered, session, release, hold, refuse, runs, linking, clock }
 }
 
 /**
@@ -129,7 +156,7 @@ const withFolder = { options: { decisions_folder: FOLDER } }
 /** Raises one decision as the world's session and returns its id. */
 async function raise($: Parameters<TestBody>[0], lane = 'backend', question = 'Ship?'): Promise<string> {
   const raised = await $.tool.call({ tool: RAISE, lane, question, options: OPTIONS, recommended: OPTIONS[0]!.label })
-  const id = /Raised decision ([A-Za-z0-9-]+)\./.exec(String((raised as { result?: unknown }).result))?.[1]
+  const id = new RegExp(`^Raised decision ([A-Za-z0-9-]+) for lane ${lane}\\.$`).exec(String((raised as { result?: unknown }).result))?.[1]
   expect(id).toBeDefined()
   return id!
 }
@@ -138,6 +165,21 @@ const answer = (w: ReturnType<typeof world>, id: string, words: string) =>
   w.files.set(`${PROJECT}/${id}.answer.json`, JSON.stringify({ shape: 1, answer: words, answeredAt: '2026-11-28T12:00:00.000Z' }))
 
 const status = (w: ReturnType<typeof world>, id: string) => JSON.parse(w.files.get(`${PROJECT}/${id}.json`)!).status
+
+/** The owner's words for what a session that closes a decision does with its answer (2026-12-08). */
+const RECORD =
+  "Record the owner's words exactly, with the date, where the work that needed them is tracked, such as its task " +
+  'row, plan or notes. If nothing tracks it, quote them in your reply.'
+
+/** `close_decision`'s replies, the owner's words (2026-12-11). */
+const CLOSED = {
+  first: (id: string) => `Closed decision ${id}. You closed it first, so you record the answer. ${RECORD}`,
+  byAnother: (id: string, lane: string) =>
+    `Decision ${id} was already closed by another session of lane ${lane}, which records the answer. Don't record it again.`,
+  unanswered: (id: string) => `Closed decision ${id}. It had no answer, so there is nothing to record.`,
+  byYou: (id: string) => `Decision ${id} is already closed: you closed it, so you record the answer if you haven't yet.`,
+  before: (id: string) => `Decision ${id} was already closed, and whoever closed it recorded the answer. Don't record it again.`,
+}
 
 test('a raised decision is a file of its own in the folder the setting names', withFolder, async ($, on) => {
   const w = world(on)
@@ -149,10 +191,10 @@ test('a raised decision is a file of its own in the folder the setting names', w
     options: OPTIONS,
     recommended: OPTIONS[0]!.label,
   })
-  expect(raised).toMatchObject({ result: expect.stringContaining('Raised decision') })
   const names = [...w.files.keys()]
   expect(names).toHaveLength(1)
   expect(names[0]).toMatch(/^\/test\/decisions\/my-app\/[A-Za-z0-9-]+\.json$/)
+  expect(raised).toEqual({ result: `Raised decision ${names[0]!.slice(PROJECT.length + 1, -'.json'.length)} for lane doc keeper.` })
   expect(JSON.parse(w.files.get(names[0]!)!)).toMatchObject({
     shape: 1,
     lane: 'doc keeper',
@@ -166,24 +208,33 @@ test('a raised decision is a file of its own in the folder the setting names', w
   })
 })
 
-test("raise_decision is registered in the prompt's tool list, not behind ToolSearch", withFolder, async ($, on) => {
+test("all three tools are registered in the prompt's tool list, not behind ToolSearch", withFolder, async ($, on) => {
   const w = world(on)
   await $.session.start(START)
-  expect(w.registered.find(t => t.name === 'raise_decision')).toMatchObject({ isDeferred: false })
+  expect(w.registered.map(t => [t.name, t.isDeferred])).toEqual([
+    ['raise_decision', false],
+    ['close_decision', false],
+    ['list_decisions', false],
+  ])
 })
 
 test("an answer wakes the raising session once, as the plugin's message, with the owner's words", withFolder, async ($, on) => {
   const w = world(on)
   await $.session.start(START)
+  // The read at the start, before any answer.
+  await w.clock.settle()
   const id = await raise($)
   answer(w, id, 'Hold it, and tell infra')
+  const sentAt = new Date(w.clock.now() + 30_000).toISOString()
   await w.clock.advance(30_000)
   await w.clock.advance(30_000)
-  expect(w.turns).toHaveLength(1)
-  expect(w.turns[0]).toContain(`decision ${id}`)
-  expect(w.turns[0]).toContain('"Hold it, and tell infra"')
+  expect(w.turns).toEqual([
+    `The owner answered decision ${id} from the Captain's Log: "Hold it, and tell infra"\n\n` +
+      'The question was: Ship?\n\n' +
+      'Close it first with close_decision, lane backend: its reply says whether you record the answer.',
+  ])
   expect(w.origins[0]).toEqual({ kind: 'plugin', name: 'captain-log' })
-  expect(status(w, id)).toBe('delivered')
+  expect(JSON.parse(w.files.get(`${PROJECT}/${id}.json`)!)).toMatchObject({ status: 'delivered', sentAt })
 })
 
 test("an answer's turn is asked for only once `delivered` is on disk, and a failed read doesn't stop the next", withFolder, async ($, on) => {
@@ -216,7 +267,7 @@ test('a session busy past two reads gets one turn, and its tool calls still fini
   })
   try {
     await w.clock.settle()
-    expect(closed).toMatchObject({ result: `Closed decision ${id}.` })
+    expect(closed).toEqual({ result: CLOSED.first(id) })
   } finally {
     w.release.forEach(go => go())
   }
@@ -282,7 +333,7 @@ test('a lane closes only its own decision, and a closed one leaves the list', wi
   expect(refused).toMatchObject({ isError: true, text: expect.stringContaining("frontend's") })
   expect(status(w, id)).toBe('open')
   const closed = await $.tool.call({ tool: CLOSE, id, lane: 'frontend' })
-  expect(closed).toMatchObject({ result: `Closed decision ${id}.` })
+  expect(closed).toEqual({ result: CLOSED.unanswered(id) })
   expect(status(w, id)).toBe('closed')
   expect(w.lists.at(-1)).toEqual([])
 })
@@ -606,7 +657,7 @@ test('an answer is delivered into its own file, which gains no field of the read
   answer(w, id, 'Hold it')
   await w.clock.advance(30_000)
   expect(Object.keys(JSON.parse(w.files.get(`${PROJECT}/${id}.json`)!)).sort()).toEqual(
-    ['id', 'lane', 'options', 'project', 'question', 'raisedAt', 'recommended', 'sessionId', 'shape', 'status'],
+    ['id', 'lane', 'options', 'project', 'question', 'raisedAt', 'recommended', 'sentAt', 'sessionId', 'shape', 'status'],
   )
   expect(status(w, id)).toBe('delivered')
 })
@@ -786,3 +837,159 @@ test("close_decision closes a decision in this project's folder while other proj
   expect(status(w, id)).toBe('closed')
   expect(w.files.has(`${OTHER}/${id}.json`)).toBe(false)
 })
+
+/** The text of a decision's file in this project's folder. */
+const fileOf = (w: ReturnType<typeof world>, id: string) => JSON.parse(w.files.get(`${PROJECT}/${id}.json`)!)
+
+/** Rewrites a decision's file in this project's folder with `fields`, as another session's write would. */
+const rewrite = (w: ReturnType<typeof world>, id: string, fields: Partial<DecisionFile>) =>
+  w.files.set(`${PROJECT}/${id}.json`, JSON.stringify({ ...fileOf(w, id), ...fields }))
+
+test('a close claims the decision first: the claim names this session, nothing temporary is left, and the reply says this session records the answer', withFolder, async ($, on) => {
+  const w = world(on)
+  await $.session.start(START)
+  const id = await raise($)
+  await w.clock.advance(90_000)
+  answer(w, id, 'Hold it')
+  const now = new Date(w.clock.now()).toISOString()
+  expect(await $.tool.call({ tool: CLOSE, id, lane: 'backend' })).toEqual({ result: CLOSED.first(id) })
+  expect(JSON.parse(w.files.get(`${PROJECT}/${id}.closed.json`)!)).toEqual({ shape: 1, sessionId: 'S1' })
+  expect(fileOf(w, id)).toMatchObject({ status: 'closed', closedAt: now })
+  expect(inFolder(w)).toEqual([`${PROJECT}/${id}.answer.json`, `${PROJECT}/${id}.closed.json`, `${PROJECT}/${id}.json`])
+  const temp = `${PROJECT}/${id}.closed.S1.tmp`
+  expect(w.runs).toEqual([['ln', temp, `${PROJECT}/${id}.closed.json`], ['rm', '-f', temp]])
+})
+
+test('of two sessions closing at once, only the one whose claim links first records the answer; the other finishes the close and is told not to', withFolder, async ($, on) => {
+  const w = world(on)
+  await $.session.start(START)
+  const id = await raise($)
+  await w.clock.advance(90_000)
+  const now = new Date(w.clock.now()).toISOString()
+  w.linking.before = () => claim(w, id, PROJECT, 'S2')
+  expect(await $.tool.call({ tool: CLOSE, id, lane: 'backend' })).toEqual({ result: CLOSED.byAnother(id, 'backend') })
+  expect(JSON.parse(w.files.get(`${PROJECT}/${id}.closed.json`)!)).toEqual({ shape: 1, sessionId: 'S2' })
+  expect(fileOf(w, id)).toMatchObject({ status: 'closed', closedAt: now })
+  expect(inFolder(w)).toEqual([`${PROJECT}/${id}.closed.json`, `${PROJECT}/${id}.json`])
+})
+
+test('close_decision refuses a decision already closed, says who records its answer, and changes nothing', withFolder, async ($, on) => {
+  const w = world(on)
+  await $.session.start(START)
+  const closed = { status: 'closed', closedAt: '2026-11-28T10:00:00.000Z' } as const
+  decision(w, 'by-another', closed)
+  claim(w, 'by-another', PROJECT, 'S2')
+  decision(w, 'by-me', closed)
+  claim(w, 'by-me', PROJECT, 'S1')
+  // Closed in the order before claims: its closer recorded the answer.
+  decision(w, 'unclaimed', closed)
+  const before = [...w.files]
+
+  const refusals: [string, string][] = [
+    ['by-another', CLOSED.byAnother('by-another', 'backend')],
+    ['by-me', CLOSED.byYou('by-me')],
+    ['unclaimed', CLOSED.before('unclaimed')],
+  ]
+  for (const [id, text] of refusals) {
+    expect(await $.tool.call({ tool: CLOSE, id, lane: 'backend' })).toMatchObject({ isError: true, text })
+  }
+  expect([...w.files]).toEqual(before)
+  expect(w.runs).toEqual([])
+})
+
+test("list_decisions lists the lane's decisions in the project the session started in that aren't closed, oldest first, each with its answer, marking this session's", withFolder, async ($, on) => {
+  const w = world(on)
+  await $.session.start(START)
+  decision(w, 'third', { status: 'delivered', sessionId: 'S2', raisedAt: '2026-11-28T10:00:00.000Z' })
+  decision(w, 'first', { status: 'open', sessionId: 'S0', raisedAt: '2026-11-28T08:00:00.000Z', question: 'First?\nIn two lines.' })
+  w.files.set(`${PROJECT}/first.answer.json`, JSON.stringify({ shape: 1, answer: 'Hold it,\nfor now', answeredAt: '2026-11-28T11:00:00.000Z' }))
+  decision(w, 'second', { status: 'open', sessionId: 'S1', raisedAt: '2026-11-28T09:00:00.000Z' })
+  w.files.set(`${PROJECT}/second.answer.json`, JSON.stringify({ shape: 1, answer: 'Ship it', answeredAt: '2026-11-28T12:00:00.000Z' }))
+  // This session's, its answer already sent: listed unmarked, so the session closes it.
+  decision(w, 'fourth', { status: 'delivered', sessionId: 'S1', raisedAt: '2026-11-28T11:00:00.000Z', sentAt: '2026-11-28T12:00:30.000Z' })
+  w.files.set(`${PROJECT}/fourth.answer.json`, JSON.stringify({ shape: 1, answer: 'Hold it', answeredAt: '2026-11-28T12:00:00.000Z' }))
+  decision(w, 'other-lane', { status: 'open', lane: 'frontend' })
+  decision(w, 'shut', { status: 'closed' })
+  // Another project whose folder shares this one's name.
+  decision(w, 'namesake', { status: 'open', project: '/elsewhere/my-app' })
+  decision(w, 'other-folder', { status: 'open' }, OTHER)
+  // A move of the root after the start moves nothing.
+  w.session.root = '/projects/other'
+  w.touched.length = 0
+
+  expect(await $.tool.call({ tool: LIST, lane: 'backend' })).toEqual({
+    result: [
+      "Lane backend has 4 decisions in this project that aren't closed, oldest first:",
+      [
+        '1. first, raised 2026-11-28T08:00:00.000Z',
+        '   Question: First?',
+        '   In two lines.',
+        '   Answered 2026-11-28T11:00:00.000Z: "Hold it,',
+        '   for now"',
+      ].join('\n'),
+      [
+        '2. second, raised 2026-11-28T09:00:00.000Z, by this session',
+        '   Question: second?',
+        '   Answered 2026-11-28T12:00:00.000Z: "Ship it"',
+      ].join('\n'),
+      ['3. third, raised 2026-11-28T10:00:00.000Z', '   Question: third?', "   Waiting for the owner's answer."].join('\n'),
+      ['4. fourth, raised 2026-11-28T11:00:00.000Z', '   Question: fourth?', '   Answered 2026-11-28T12:00:00.000Z: "Hold it"'].join('\n'),
+    ].join('\n\n'),
+  })
+  // It reads this project's folder alone, and delivers nothing: this session's answered decision stays open.
+  expect(w.touched.filter(p => !p.startsWith(`${PROJECT}/`) && p !== PROJECT)).toEqual([])
+  expect(w.turns).toEqual([])
+  expect(status(w, 'second')).toBe('open')
+})
+
+test('list_decisions says so when one decision of the lane, or none, is not closed', withFolder, async ($, on) => {
+  const w = world(on)
+  await $.session.start(START)
+  expect(await $.tool.call({ tool: LIST, lane: 'backend' })).toEqual({
+    result: "Lane backend has no decisions in this project that aren't closed.",
+  })
+  decision(w, 'only', { status: 'open', sessionId: 'S2' })
+  expect(await $.tool.call({ tool: LIST, lane: 'backend' })).toEqual({
+    result:
+      "Lane backend has 1 decision in this project that isn't closed:\n\n" +
+      "1. only, raised 2026-11-28T09:00:00.000Z\n   Question: only?\n   Waiting for the owner's answer.",
+  })
+})
+
+test('an answer to a decision another session of the lane closed first is sent once, saying it is recorded already', withFolder, async ($, on) => {
+  const w = world(on)
+  await $.session.start(START)
+  await w.clock.settle()
+  const id = await raise($)
+  answer(w, id, 'Hold it')
+  rewrite(w, id, { status: 'closed', closedAt: '2026-11-28T12:30:00.000Z' })
+  claim(w, id, PROJECT, 'S2')
+  const sentAt = new Date(w.clock.now() + 30_000).toISOString()
+  await w.clock.advance(30_000)
+  await w.clock.advance(30_000)
+  const recorded = "Another session of lane backend closed it first and records the answer. Don't record it again."
+  expect(w.turns).toEqual([
+    `The owner answered decision ${id} from the Captain's Log: "Hold it"\n\nThe question was: Ship?\n\n${recorded}`,
+  ])
+  expect(fileOf(w, id)).toMatchObject({ status: 'closed', closedAt: '2026-11-28T12:30:00.000Z', sentAt })
+  expect(w.lists.at(-1)).toEqual([])
+})
+
+test('no answer is sent for a decision this session closed, one closed before claims were made, or one marked delivered before sends were recorded', withFolder, async ($, on) => {
+  const w = world(on)
+  await $.session.start(START)
+  const mine = await raise($)
+  answer(w, mine, 'Hold it')
+  await $.tool.call({ tool: CLOSE, id: mine, lane: 'backend' })
+  decision(w, 'unclaimed', { status: 'closed', sessionId: 'S1' })
+  w.files.set(`${PROJECT}/unclaimed.answer.json`, JSON.stringify({ shape: 1, answer: 'Ship it', answeredAt: '2026-11-28T12:00:00.000Z' }))
+  decision(w, 'sent-before', { status: 'delivered', sessionId: 'S1' })
+  w.files.set(`${PROJECT}/sent-before.answer.json`, JSON.stringify({ shape: 1, answer: 'Ship it', answeredAt: '2026-11-28T12:00:00.000Z' }))
+  const before = [...w.files]
+  await w.clock.advance(30_000)
+  await w.clock.advance(30_000)
+  expect(w.turns).toEqual([])
+  expect([...w.files]).toEqual(before)
+  expect(w.lists.at(-1)!.map(d => d.id)).toEqual(['sent-before'])
+})
+

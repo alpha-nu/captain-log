@@ -163,7 +163,7 @@ test("a press's answer stands in until a read has caught up with it", () => {
     ...asked,
     state: 'answered',
     said: 'You answered: “Hold it” · Nov 30, 17:19',
-    note: 'Sent to backend. It leaves this list once backend records it.',
+    note: 'Sent to backend. It leaves this list once backend closes it.',
   })
   assert.deepEqual(shown({ kind: 'lost', answer: given }), {
     ...asked,
@@ -200,7 +200,7 @@ test("each state's words, exactly", () => {
     ...asked,
     state: 'answered',
     said: 'You answered: “Staging first” · Nov 30, 17:20',
-    note: 'Sent to backend. It leaves this list once backend records it.',
+    note: 'Sent to backend. It leaves this list once backend closes it.',
   }
   assert.deepEqual(card(given), answered)
   assert.deepEqual(card(given, { kind: 'answered', answer: given }), answered)
@@ -245,7 +245,7 @@ test("the cards' words are the pane's, each written as the pane's card draws it"
   const drawn: [string, string][] = [
     [card, '`You answered: “${answer}” · ${when(answeredAt)}`'],
     [card, '`Already answered elsewhere: “${answer}” · ${when(answeredAt)}`'],
-    [card, '`Sent to ${entry.lane}. It leaves this list once ${entry.lane} records it.`'],
+    [card, '`Sent to ${entry.lane}. It leaves this list once ${entry.lane} closes it.`'],
     [card, "'Your press here was not sent.'"],
     [card, 'Closed before your answer; nothing was sent.'],
     [card, '★ Recommended'],

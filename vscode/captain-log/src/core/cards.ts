@@ -140,7 +140,7 @@ function cardOf(entry: DecisionEntry, pressed: Outcome | undefined): Card {
           ...asked,
           state: 'answered',
           said: `You answered: “${answer}” · ${when(answeredAt)}`,
-          note: `Sent to ${entry.lane}. It leaves this list once ${entry.lane} records it.`,
+          note: `Sent to ${entry.lane}. It leaves this list once ${entry.lane} closes it.`,
         }
   }
   if (pressed?.kind === 'closed-before') {

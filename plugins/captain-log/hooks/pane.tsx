@@ -28,7 +28,7 @@ const TITLE = "Captain's Log"
  * they must match delivery.ts's word for word, and the pane's tests read
  * what a real read of the folder wrote.
  */
-const list = atom({ plugin: 'captain-log', key: 'list' } as const, [] as DecisionEntry[], { shape: 'list-3' })
+const list = atom({ plugin: 'captain-log', key: 'list' } as const, [] as DecisionEntry[], { shape: 'list-4' })
 
 /** The ids the pane listed when the owner closed it with its ✕; null while it's shown. */
 const seenAtHide = atom({ plugin: 'captain-log', key: 'seenAtHide' } as const, null as string[] | null)
@@ -639,7 +639,7 @@ function cardTree($: Dollar, els: Elements, entry: DecisionEntry, isLost: boolea
             <Text color="success">{`You answered: “${answer}” · ${when(answeredAt)}`}</Text>
           )}
           <Text size="footnote" color={PAINT.secondary}>
-            {isLost ? 'Your press here was not sent.' : `Sent to ${entry.lane}. It leaves this list once ${entry.lane} records it.`}
+            {isLost ? 'Your press here was not sent.' : `Sent to ${entry.lane}. It leaves this list once ${entry.lane} closes it.`}
           </Text>
         </Box>
       </Box>
@@ -946,7 +946,7 @@ function dialogEntryTree($: Dollar, els: Elements, entry: DecisionEntry, isLost:
           <Text color="success">{`You answered: “${answer}” · ${when(answeredAt)}`}</Text>
         )}
         <Text dimColor>
-          {isLost ? 'Your press here was not sent.' : `Sent to ${entry.lane}. It leaves this list once ${entry.lane} records it.`}
+          {isLost ? 'Your press here was not sent.' : `Sent to ${entry.lane}. It leaves this list once ${entry.lane} closes it.`}
         </Text>
       </Box>
     )

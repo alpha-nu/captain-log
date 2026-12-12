@@ -672,7 +672,7 @@ test('the pane lists what waits, recommended option first and marked, on every s
     const questions = shown.filter(t => t.endsWith('Ship it?'))
     expect(questions).toEqual(['frontend: Ship it?', 'backend: Ship it?', 'infra: Ship it?'])
     expect(shown).toContain(`You answered: “Hold it” · ${calendar('2026-11-28T08:30:00.000Z')}`)
-    expect(shown).toContain('Sent to frontend. It leaves this list once frontend records it.')
+    expect(shown).toContain('Sent to frontend. It leaves this list once frontend closes it.')
     // Answered elsewhere with no press here: the green card, never the amber one.
     expect((await ui.find({ type: 'Box', key: 'd-done' }))?.props.borderColor).toBe(ANSWERED_EDGE)
     // A waiting card on the theme's message ground, edged with the theme's own border.
@@ -801,7 +801,7 @@ test('nothing waiting: no count and no lanes in the heading, the empty line, and
       `my-app · ${calendar(new Date(NOW - 50 * 60_000).toISOString())}`,
       'backend: Ship it?',
       `You answered: “Ship it” · ${calendar('2026-11-28T08:30:00.000Z')}`,
-      'Sent to backend. It leaves this list once backend records it.',
+      'Sent to backend. It leaves this list once backend closes it.',
     ])
     expect((await boxes(ui)).filter(b => b.props.backgroundColor === COUNT)).toEqual([])
     await ui.unmount()
@@ -919,7 +919,7 @@ test('the pane follows the theme: no text but the count’s figure, and no groun
       picked: colourOf('b.'),
       others: [...colourOf('a.'), ...colourOf('c.')],
       lost: colourOf('Your press here was not sent.'),
-      sent: colourOf('Sent to infra. It leaves this list once infra records it.'),
+      sent: colourOf('Sent to infra. It leaves this list once infra closes it.'),
     }).toEqual({
       chip: ['text'],
       asked: ['inactive'],
@@ -1333,7 +1333,7 @@ test('the ✕ hook: a person’s close of this pane keeps the ids it listed and 
     ['captain-log', 'unload', undefined],
     ['other', 'person', undefined],
   ] as const) {
-    const stored = new Map<string, { value: unknown; version: number }>([['list', { value: { shape: 'list-3', value: listed }, version: 1 }]])
+    const stored = new Map<string, { value: unknown; version: number }>([['list', { value: { shape: 'list-4', value: listed }, version: 1 }]])
     const $ = { state: stateOver(stored) }
     const e = { id, origin: { kind } }
     const passed: unknown[] = []
@@ -1342,7 +1342,7 @@ test('the ✕ hook: a person’s close of this pane keeps the ids it listed and 
     const out = await close[0]!($, e, async (x: unknown) => {
       passed.push(x)
       // A read lands while the pane closes: what it adds was never drawn, so it isn't kept as seen.
-      stored.set('list', { value: { shape: 'list-3', value: [...listed, { id: 'd3' }] }, version: 2 })
+      stored.set('list', { value: { shape: 'list-4', value: [...listed, { id: 'd3' }] }, version: 2 })
       // A turn of the event loop, so a hook that didn't wait for this would have written by now.
       await new Promise(resolve => (globalThis as unknown as { setTimeout: (run: () => void, ms: number) => void }).setTimeout(() => resolve(undefined), 0))
       isKeptBeforeClose = stored.has('seenAtHide')
@@ -2019,12 +2019,11 @@ test('a read that fails after a raise or a close is logged, and the tool still r
     recommended: 'Ship it',
   })
   expect(raised).toMatchObject({ result: expect.stringContaining('Raised decision') })
-  const id = /Raised decision ([A-Za-z0-9-]+)\./.exec(String((raised as { result?: unknown }).result))![1]!
-  // The close lists the main folder itself, to look in every project's folder, before it writes: only the read after
-  // the write lists this project's folder.
+  const id = /^Raised decision ([A-Za-z0-9-]+) for lane backend\.$/.exec(String((raised as { result?: unknown }).result))![1]!
+  // The close finds the decision in this project's folder without listing it: only the read after the write does.
   w.knobs.listFailsOf = PROJECT
   expect(await $.tool.call({ tool: 'mcp__captain-log__close_decision', id, lane: 'backend' })).toMatchObject({
-    result: `Closed decision ${id}.`,
+    result: `Closed decision ${id}. It had no answer, so there is nothing to record.`,
   })
   expect(w.logs.filter(l => l.startsWith('captain-log: reading the decisions folders failed'))).toHaveLength(2)
 })
@@ -2459,7 +2458,7 @@ const entryOf = (id: string, lane: string, minutesAgo: number, folder: string, p
 function reloadedHidden(on: On, seen: string[], entries: unknown[]) {
   const kept = new Map<string, unknown>([
     ['seenAtHide', seen],
-    ['list', { shape: 'list-3', value: entries }],
+    ['list', { shape: 'list-4', value: entries }],
   ])
   on('state.set', (_, e, next) => {
     if (e.plugin === 'captain-log') kept.delete(e.key)

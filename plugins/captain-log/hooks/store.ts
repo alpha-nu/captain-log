@@ -1,6 +1,6 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface as Dollar } from 'claude-code'
-import type { AnswerFile, DecisionEntry, DecisionFile, DecisionId, DecisionStatus, Scope, ScopeFile, Shape } from '../types'
+import type { AnswerFile, ClosedFile, DecisionEntry, DecisionFile, DecisionId, Scope, ScopeFile, Shape } from '../types'
 
 /** A decision's file name: `<id>.json`, the id letters, digits and dashes only. */
 const DECISION_NAME = /^([A-Za-z0-9-]+)\.json$/
@@ -109,13 +109,12 @@ export async function writeDecision($: Dollar, folder: string, file: DecisionFil
 }
 
 /**
- * Every decision in `folder` whose status `keep` takes, each with its answer once one parses in a shape this surface
- * reads, and the folder it was read
- * from. An entry's id is its file's name, never the id the file records, so a path built from it stays in the folder.
- * Any window may have written the answer, so it is read without its control characters, and every pane, the status
- * line and delivery get it clean.
+ * Every decision in `folder` whose file `keep` takes, each with its answer once one parses in a shape this surface
+ * reads, and the folder it was read from. An entry's id is its file's name, never the id the file records, so a path
+ * built from it stays in the folder. Any window may have written the answer, so it is read without its control
+ * characters, and every pane, the status line and delivery get it clean. Only a kept decision's answer file is read.
  */
-async function readFolder($: Dollar, folder: string, keep: (status: DecisionStatus) => boolean): Promise<DecisionEntry[]> {
+async function readFolder($: Dollar, folder: string, keep: (file: DecisionFile) => boolean): Promise<DecisionEntry[]> {
   if (!(await $.fs.exists(folder))) return []
   const names = new Set((await $.fs.list(folder)).map(e => e.name))
   const entries: DecisionEntry[] = []
@@ -123,17 +122,26 @@ async function readFolder($: Dollar, folder: string, keep: (status: DecisionStat
     const id = DECISION_NAME.exec(name)?.[1]
     if (id === undefined) continue
     const file = await readDecision($, folder, id)
-    if (file === null || !keep(file.status)) continue
+    if (file === null || !keep(file)) continue
     const answer = names.has(`${id}.answer.json`) ? await readShaped<AnswerFile>($, answerPath(folder, id)) : null
     entries.push({ ...file, id, folder, answer: answer === null ? null : { ...answer, answer: withoutControls(answer.answer) } })
   }
   return entries
 }
 
-/** Every decision in `folders` that isn't closed, oldest first, each with its answer once one exists. */
-export async function readAll($: Dollar, folders: readonly string[]): Promise<DecisionEntry[]> {
-  const entries = (await Promise.all(folders.map(f => readFolder($, f, status => status !== 'closed')))).flat()
+/** Every decision in `folders` whose file `keep` takes, oldest first, each with its answer once one exists. */
+export async function readWhere(
+  $: Dollar,
+  folders: readonly string[],
+  keep: (file: DecisionFile) => boolean,
+): Promise<DecisionEntry[]> {
+  const entries = (await Promise.all(folders.map(f => readFolder($, f, keep)))).flat()
   return entries.sort((a, b) => a.raisedAt.localeCompare(b.raisedAt))
+}
+
+/** Every decision in `folders` that isn't closed, oldest first, each with its answer once one exists. */
+export function readAll($: Dollar, folders: readonly string[]): Promise<DecisionEntry[]> {
+  return readWhere($, folders, file => file.status !== 'closed')
 }
 
 /**
@@ -142,7 +150,7 @@ export async function readAll($: Dollar, folders: readonly string[]): Promise<De
  */
 export async function readClosed($: Dollar, folders: readonly string[]): Promise<DecisionEntry[]> {
   const at = (e: DecisionEntry) => e.closedAt ?? e.answer?.answeredAt ?? e.raisedAt
-  const entries = (await Promise.all(folders.map(f => readFolder($, f, status => status === 'closed')))).flat()
+  const entries = (await Promise.all(folders.map(f => readFolder($, f, file => file.status === 'closed')))).flat()
   return entries.sort((a, b) => at(b).localeCompare(at(a)))
 }
 
@@ -150,10 +158,10 @@ export async function readClosed($: Dollar, folders: readonly string[]): Promise
  * Deletes the closed decisions `entries` names, each from its own folder, as the owner's clear does: every answer file
  * and close's claim first, then every decision file. A clear stopped between the two leaves closed decisions with
  * neither, which the history still lists and the next clear removes; the other order could leave an answer file or a
- * claim that no read lists and no clear finds. `-f`: a file already gone, as when the other surface cleared it first, or
- * a claim no close made, is no error. The entries are those `readClosed` returned, so each id is a file name that
- * matched `DECISION_NAME` and no path leaves its folder. No status is read again: nothing writes a closed decision
- * back. `$.fs` deletes nothing, so `rm` runs, with no shell.
+ * claim that no read lists and no clear finds. `-f`: a file already gone, as when the other surface cleared it first,
+ * or a claim no close made, is no error. The entries are those `readClosed` returned, so each id is a file name that
+ * matched `DECISION_NAME` and no path leaves its folder. No status is read again. `$.fs` deletes nothing, so `rm`
+ * runs, with no shell.
  */
 export async function clearClosed($: Dollar, entries: readonly { id: DecisionId; folder: string }[]): Promise<void> {
   const beside = entries.flatMap(e => [answerPath(e.folder, e.id), closedPath(e.folder, e.id)])
@@ -162,6 +170,27 @@ export async function clearClosed($: Dollar, entries: readonly { id: DecisionId;
     const removed = await $.process.run(['rm', '-f', '--', ...paths])
     if (removed.exitCode !== 0) throw new Error(`the clear stopped: rm exited ${removed.exitCode}: ${removed.stderr.trim()}`)
   }
+}
+
+/** Who closed a decision first: the session its claim names, or `none` for one closed before claims were made. */
+export type Claim = { by: string } | 'none'
+
+export async function readClaim($: Dollar, folder: string, id: DecisionId): Promise<Claim> {
+  const claim = await readShaped<ClosedFile>($, closedPath(folder, id))
+  return claim === null ? 'none' : { by: claim.sessionId }
+}
+
+/**
+ * Claims the close of `id` for `sessionId`, as a press records an answer: the claim is written to a temporary file, then
+ * linked into place, and `ln` refuses one that exists, so only one session's claim is made. True when this call made it.
+ */
+export async function claimClose($: Dollar, folder: string, id: DecisionId, sessionId: string): Promise<boolean> {
+  const temp = `${folder}/${id}.closed.${sessionId}.tmp`
+  const claim: ClosedFile = { shape: SHAPE, sessionId }
+  await $.fs.write(temp, `${JSON.stringify(claim, null, 2)}\n`)
+  const linking = await $.process.run(['ln', temp, closedPath(folder, id)])
+  await $.process.run(['rm', '-f', temp])
+  return linking.exitCode === 0
 }
 
 /** The switch in a project's folder: "This project" unless its file says All projects. */

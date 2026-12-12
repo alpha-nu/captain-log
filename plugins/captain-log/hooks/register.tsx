@@ -8,8 +8,8 @@ import { registerTools, serveTools } from './tools'
 
 /**
  * The Captain's Log plugin, wired in one place: the decision files, the tools
- * that raise and close a decision, and the delivery of an answer (backend's),
- * then the pane that shows them (frontend's).
+ * that raise, close and list decisions, and the delivery of an answer
+ * (backend's), then the pane that shows them (frontend's).
  */
 export const register: Register = (on, options) => {
   const settings: Settings = { decisionsFolder: String(options.decisions_folder) }
