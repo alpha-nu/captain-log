@@ -160,8 +160,7 @@ export async function readClosed($: Dollar, folders: readonly string[]): Promise
  * neither, which the history still lists and the next clear removes; the other order could leave an answer file or a
  * claim that no read lists and no clear finds. `-f`: a file already gone, as when the other surface cleared it first,
  * or a claim no close made, is no error. The entries are those `readClosed` returned, so each id is a file name that
- * matched `DECISION_NAME` and no path leaves its folder. No status is read again. `$.fs` deletes nothing, so `rm`
- * runs, with no shell.
+ * matched `DECISION_NAME` and no path leaves its folder. No status is read again. `rm` runs, with no shell.
  */
 export async function clearClosed($: Dollar, entries: readonly { id: DecisionId; folder: string }[]): Promise<void> {
   const beside = entries.flatMap(e => [answerPath(e.folder, e.id), closedPath(e.folder, e.id)])
@@ -213,7 +212,7 @@ export function writeScope($: Dollar, folder: string, scope: Scope): Promise<voi
 
 /**
  * The switch's file, whole, to a temporary file of this session's, then `mv` renames it over the old one in one step,
- * so no read sees half of it. `$.fs` renames nothing.
+ * so no read sees half of it.
  */
 async function renameScope($: Dollar, folder: string, scope: Scope): Promise<void> {
   const file: ScopeFile = { shape: SHAPE, scope }

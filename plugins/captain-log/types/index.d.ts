@@ -116,14 +116,17 @@ declare module 'claude-code' {
     'captain-log': {
       /**
        * Every decision that isn't closed, from every project's folder, oldest
-       * first, as the last 30-second read found it. Delivery writes it; the
+       * first, as the last read found it: every 30 seconds, and after each
+       * raise, close and press. Delivery writes it; the
        * pane and the status line read it, filtered to this project's folder
        * while its switch is on "This project".
        */
       list: Shaped<DecisionEntry[]>
       /**
-       * The ids the pane listed when the owner closed it with its ✕; null while
-       * it's shown. A waiting decision not among them reopens the pane.
+       * Every unclosed id read, every project's, when the owner closed the pane
+       * with its ✕; null while it's shown. A read reopens the pane only for a
+       * waiting decision in the switch's scope not among them; Show and
+       * /captain-log open it at any time.
        */
       seenAtHide: string[] | null
       /**

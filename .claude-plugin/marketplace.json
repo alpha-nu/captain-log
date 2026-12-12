@@ -4,7 +4,7 @@
     "name": "alpha-nu"
   },
   "metadata": {
-    "description": "Claude Code plugins for a team of sessions working one repository."
+    "description": "The decisions your Claude Code sessions are waiting on you for, in one list where you answer them."
   },
   "plugins": [
     {

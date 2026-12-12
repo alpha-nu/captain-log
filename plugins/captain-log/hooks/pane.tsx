@@ -30,7 +30,7 @@ const TITLE = "Captain's Log"
  */
 const list = atom({ plugin: 'captain-log', key: 'list' } as const, [] as DecisionEntry[], { shape: 'list-4' })
 
-/** The ids the pane listed when the owner closed it with its ✕; null while it's shown. */
+/** Every unclosed id read, every project's, when the owner closed the pane with its ✕; null while it's shown. */
 const seenAtHide = atom({ plugin: 'captain-log', key: 'seenAtHide' } as const, null as string[] | null)
 /** Decisions whose press in this session lost the race to link the answer file. */
 const lost = atom({ plugin: 'captain-log', key: 'lost' } as const, [] as string[])
@@ -141,9 +141,10 @@ function pageWithin(wanted: number, total: number): number {
 }
 
 /**
- * Above a question dialog the engine takes at most 48 rows off the terminal,
- * counted at 40 columns, and refuses a taller tree (the `AskUserQuestion`
- * props in the types). How it counts, measured under the plugin test kit at
+ * Above a question dialog the engine takes at most 48 rows on desktop, VS
+ * Code and mobile, counted at 40 columns, and refuses a taller tree (the
+ * `AskUserQuestion` props in the types); the terminal shows only its last
+ * screenful, 12 rows, so 48 is right for VS Code only. How it counts, measured under the plugin test kit at
  * 2.1.332: a text, or a button's label, takes a row per line plus one for
  * every 40 columns it spans, newlines left out; a typed-answer field takes 1;
  * a box adds its gap once per child, and its top and bottom margins; the
@@ -320,7 +321,7 @@ async function isDrawn($: Dollar): Promise<boolean> {
  * The switch is read first, so the pane opens on the list the side bar shows.
  * Undrawn, as in a terminal too narrow for an unasked pane, it stays hidden, so
  * a later read asks again. Every caller shows what waits: /captain-log, Show,
- * and a reopen for a decision the pane didn't list, so the history gives way.
+ * and a reopen for a waiting decision not read at the ✕, so the history gives way.
  * A switch that can't be read is logged, and the pane opens on the one the
  * module holds.
  */
@@ -364,8 +365,8 @@ export async function startPane($: Dollar): Promise<void> {
  * Runs after each read of the folders (read.ts: register.tsx's timers, and each
  * raise and close in tools.ts), after a press and after a flip of the switch:
  * the switch read again, the count in the status line, and a hidden pane
- * reopened for a waiting decision it didn't list when the owner hid it, each
- * from the list as the switch shows it. It reads `captain-log.list` and never
+ * reopened for a waiting decision in the switch's scope not read when the owner
+ * hid it, each from the list as the switch shows it. It reads `captain-log.list` and never
  * writes it. While the pane shows the history, it reads the closed decisions
  * again, so one closed meanwhile appears, on the page shown or the last one left.
  */

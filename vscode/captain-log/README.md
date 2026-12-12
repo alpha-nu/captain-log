@@ -10,7 +10,8 @@ The Captain's Log icon in the activity bar carries the count of decisions waitin
 - **Waiting**: one row per decision waiting, its lane and its question. The filter icon in its header, shown when you
   point at the header, switches between this project's decisions (the default) and every project's. On this project
   the header shows "This project", or "This project · 3 more in other projects" when decisions wait elsewhere.
-- **Answer**: a card for each decision waiting, with its options.
+- **Answer**: a card for each decision not yet closed: its options to press, or an answer to type; once answered, what
+  you sent, until its lane closes it.
 - **History**: the closed decisions, 25 to a page with Older and Newer. It starts collapsed. The trash icon in its
   header deletes the closed decisions it lists, once you confirm in VS Code's warning.
 
