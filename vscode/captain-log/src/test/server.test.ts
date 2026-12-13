@@ -153,13 +153,16 @@ test('with the plugin enabled, the server offers no tools and says why', async (
   })
 })
 
-test("the copy in the extension's storage runs from its launcher", async () => {
+test("the copy in the extension's storage runs from its launcher, on the main folder the launcher names", async () => {
   await withFolder(async dir => {
-    const launcher = await installServer(join(__dirname, '..'), join(dir, 'storage'), process.execPath)
+    const main = join(dir, 'decisions')
+    const launcher = await installServer(join(__dirname, '..'), join(dir, 'storage'), process.execPath, main)
     assert.ok(existsSync(launcher))
-    const s = serve([launcher, join(dir, 'decisions')], { CLAUDE_CONFIG_DIR: join(dir, 'none') })
+    const s = serve([launcher], { CLAUDE_CONFIG_DIR: join(dir, 'none'), CLAUDE_PROJECT_DIR: ROOT })
     try {
       assert.equal((await s.send('initialize', { protocolVersion: '2025-11-25' })).result?.instructions, RULES)
+      await s.call('raise_decision', { lane: 'backend', question: 'Ship?', options: OPTIONS, recommended: 'Ship it' })
+      assert.ok(existsSync(join(main, 'my-app')))
     } finally {
       s.stop()
     }

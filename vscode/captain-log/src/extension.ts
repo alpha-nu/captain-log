@@ -1,7 +1,9 @@
+import { homedir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import * as vscode from 'vscode'
 import type { DecisionEntry, Scope } from '../../../plugins/captain-log/types'
 import { cardsOf, forget, messageFrom, namedId, type ToPage } from './core/cards'
+import { claudeCommand, connect, connectionOf, disconnect } from './core/connect'
 import { DEFAULT_FOLDER, clearClosed, folderFrom, projectFolder, writeScope } from './core/folder'
 import {
   alone,
@@ -25,12 +27,27 @@ const REVEAL = 'captainLog.reveal'
 const SHOW_THIS_PROJECT = 'captainLog.showThisProject'
 const SHOW_ALL_PROJECTS = 'captainLog.showAllProjects'
 const CLEAR_HISTORY = 'captainLog.clearHistory'
+const CONNECT = 'captainLog.connect'
+const DISCONNECT = 'captainLog.disconnect'
 /** The WAITING view's toggle: 'project', 'all', or 'none' in a window with no folder open (package.json's menus). */
 const SCOPE_KEY = 'captainLog.scope'
 /** Whether the history lists anything: Clear history shows only then (package.json's menus). */
 const HAS_HISTORY_KEY = 'captainLog.hasHistory'
 /** Whether a clear runs: Clear history is greyed till it ends (package.json's `enablement`). */
 const CLEARING_KEY = 'captainLog.clearing'
+/**
+ * Which of Connect's screens WAITING shows (package.json's `viewsWelcome` and menus): 'offer' Connect; 'connected', with
+ * Disconnect; 'viewer' while the plugin is on; 'remote' and 'otherEditor', viewer only, saying why. Unset till checked.
+ */
+const CONNECTION_KEY = 'captainLog.connection'
+
+const CONNECTED =
+  'Captain’s Log is connected. Conversations you start from now on get its tools. In a folder Claude Code doesn’t ' +
+  'trust yet, they start once you trust it.'
+const BOTH_ON =
+  'Captain’s Log is connected, and its Claude Code plugin is on as well, so sessions would get its tools twice. ' +
+  'Disconnect here, or turn the plugin off in Claude Code.'
+const NO_CLAUDE = 'Claude Code’s claude command wasn’t found'
 
 /** How long the watcher's events settle before one read: a lane's write can fire a create and a change together. */
 const SETTLE_MS = 150
@@ -66,10 +83,6 @@ export function activate(context: vscode.ExtensionContext): Promise<void> {
   const view = vscode.window.createTreeView('captainLog.waiting', { treeDataProvider })
   context.subscriptions.push(log, changed, view)
 
-  // The tool server's copy, refreshed at each start, so the command Connect writes always runs this version.
-  const launcher = installServer(join(context.extensionPath, 'out'), context.globalStorageUri.fsPath, process.execPath)
-  launcher.catch(error => log.appendLine(`${stamp()} the tool server wasn't copied: ${reasonOf(error)}`))
-
   /** The folder the setting names, taken once per setting so the read and the watcher always use the same one. */
   function settled(): string {
     const setting = vscode.workspace.getConfiguration(SECTION).get<string>(SETTING, DEFAULT_FOLDER)
@@ -81,6 +94,17 @@ export function activate(context: vscode.ExtensionContext): Promise<void> {
   }
   /** The main folder: one folder per project inside it. */
   let main = settled()
+
+  /**
+   * The tool server's copy and its launcher on the main folder, refreshed at each start and when the setting changes, so
+   * the command Connect writes always runs this version on the folder the side bar reads.
+   */
+  function install(): Promise<string> {
+    const made = installServer(join(context.extensionPath, 'out'), context.globalStorageUri.fsPath, process.execPath, main)
+    made.catch(error => log.appendLine(`${stamp()} the tool server wasn't copied: ${reasonOf(error)}`))
+    return made
+  }
+  let launcher = install()
   /** This window's project: its first folder, the root a session started in it records as `project`. */
   const project = () => vscode.workspace.workspaceFolders?.[0]?.uri.fsPath
 
@@ -93,6 +117,78 @@ export function activate(context: vscode.ExtensionContext): Promise<void> {
   void setContext(SCOPE_KEY, 'none')
   void setContext(HAS_HISTORY_KEY, false)
   void setContext(CLEARING_KEY, false)
+
+  // Connect: what Claude Code's settings say, and Claude Code's own `claude`, on the PATH or bundled in its extension.
+  const home = homedir()
+  const claude = () => claudeCommand(vscode.extensions.getExtension('anthropic.claude-code')?.extensionPath)
+
+  /** Reads Claude Code's settings and shows the Connect screen that fits this window. */
+  async function checkConnection(): Promise<string> {
+    const { isConnected, isPluginOn } = await connectionOf(home)
+    const connection =
+      vscode.env.remoteName !== undefined
+        ? 'remote'
+        : !vscode.env.appName.startsWith('Visual Studio Code')
+          ? 'otherEditor'
+          : isConnected
+            ? isPluginOn
+              ? 'both'
+              : 'connected'
+            : isPluginOn
+              ? 'viewer'
+              : 'offer'
+    await setContext(CONNECTION_KEY, connection === 'both' ? 'connected' : connection)
+    return connection
+  }
+
+  /** Connect, from WAITING's button: C2 once its check passes; C3 if anything fails, its changes taken back out. */
+  const connectNow = alone(async () => {
+    try {
+      const command = claude()
+      if (command === undefined) throw new Error(NO_CLAUDE)
+      await connect(command, home, await launcher)
+      void vscode.window.showInformationMessage(CONNECTED)
+    } catch (error) {
+      log.appendLine(`${stamp()} Connect failed: ${reasonOf(error)}`)
+      const failed = `Captain’s Log couldn’t connect: ${reasonOf(error)}. Connect took its two changes back out.`
+      void vscode.window.showErrorMessage(failed, 'Show details', 'Try again').then(picked => {
+        if (picked === 'Show details') log.show()
+        if (picked === 'Try again') void connectNow()
+      })
+    }
+    await checkConnection()
+  })
+
+  /** Disconnect, from WAITING's ⋯ menu or the Command Palette: VS Code's confirm first (C5). */
+  const disconnectNow = alone(async () => {
+    const button = 'Disconnect'
+    const detail =
+      'Its tools and its allow rule come out of your Claude Code settings. Conversations already open keep the tools ' +
+      'until they end.'
+    const picked = await vscode.window.showWarningMessage(
+      'Disconnect Captain’s Log from Claude Code?',
+      { modal: true, detail },
+      button,
+    )
+    if (picked !== button) return
+    try {
+      const command = claude()
+      if (command === undefined) throw new Error(NO_CLAUDE)
+      await disconnect(command, home)
+    } catch (error) {
+      log.appendLine(`${stamp()} Disconnect failed: ${reasonOf(error)}`)
+      void vscode.window.showErrorMessage(`Disconnect failed: ${reasonOf(error)}`)
+    }
+    await checkConnection()
+  })
+
+  // At start, the plugin on as well as the connection gets C6's warning.
+  void checkConnection().then(connection => {
+    if (connection !== 'both') return
+    void vscode.window.showWarningMessage(BOTH_ON, 'Disconnect').then(picked => {
+      if (picked === 'Disconnect') void disconnectNow()
+    })
+  })
 
   // The ANSWER view: its webview once VS Code resolves it, and whether its script has said it's listening.
   let page: vscode.WebviewView | undefined
@@ -450,8 +546,12 @@ export function activate(context: vscode.ExtensionContext): Promise<void> {
     vscode.commands.registerCommand(SHOW_ALL_PROJECTS, () => switchTo('all')),
     // The HISTORY view's trash action.
     vscode.commands.registerCommand(CLEAR_HISTORY, clearHistory),
+    vscode.commands.registerCommand(CONNECT, connectNow),
+    vscode.commands.registerCommand(DISCONNECT, disconnectNow),
     view.onDidChangeVisibility(e => {
-      if (e.visible) void read()
+      if (!e.visible) return
+      void read()
+      void checkConnection()
     }),
     vscode.workspace.onDidChangeConfiguration(e => {
       if (!e.affectsConfiguration(`${SECTION}.${SETTING}`)) return
@@ -468,6 +568,7 @@ export function activate(context: vscode.ExtensionContext): Promise<void> {
       shownHistory.cleared()
       postHistory()
       main = settled()
+      launcher = install()
       void start()
     }),
     // A folder added or removed can change which project is this window's: its folder, its switch and the rows' order.

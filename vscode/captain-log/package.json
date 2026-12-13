@@ -44,6 +44,23 @@
         }
       ]
     },
+    "viewsWelcome": [
+      {
+        "view": "captainLog.waiting",
+        "when": "captainLog.connection == offer",
+        "contents": "Captain’s Log lists the questions your Claude Code conversations need you to answer, and sends each answer back to the conversation that asked.\nConnect Claude Code so its conversations can ask here. For every project, Connect:\n• adds Captain’s Log’s tools to Claude Code (~/.claude.json)\n• lets those tools run without asking each time (~/.claude/settings.json)\n[Connect to Claude Code](command:captainLog.connect)\nNothing changes until you press it. Conversations you start afterwards get the tools. Disconnect, in the ⋯ menu on Waiting, undoes both."
+      },
+      {
+        "view": "captainLog.waiting",
+        "when": "captainLog.connection == remote",
+        "contents": "Captain’s Log lists the questions your Claude Code conversations need you to answer, and sends each answer back to the conversation that asked.\nThis window runs on another machine. Captain’s Log connects Claude Code only from a window on this computer, so Connect isn’t offered here.\nTo connect, open a folder on this computer in a local VS Code window."
+      },
+      {
+        "view": "captainLog.waiting",
+        "when": "captainLog.connection == otherEditor",
+        "contents": "Captain’s Log lists the questions your Claude Code conversations need you to answer, and sends each answer back to the conversation that asked.\nCaptain’s Log connects Claude Code only from VS Code, so Connect isn’t offered in this editor."
+      }
+    ],
     "commands": [
       {
         "command": "captainLog.showThisProject",
@@ -60,6 +77,16 @@
         "title": "Clear history",
         "icon": "$(trash)",
         "enablement": "!captainLog.clearing"
+      },
+      {
+        "command": "captainLog.connect",
+        "title": "Connect to Claude Code",
+        "category": "Captain's Log"
+      },
+      {
+        "command": "captainLog.disconnect",
+        "title": "Disconnect from Claude Code",
+        "category": "Captain's Log"
       }
     ],
     "menus": {
@@ -78,6 +105,10 @@
           "command": "captainLog.clearHistory",
           "when": "view == captainLog.history && captainLog.hasHistory",
           "group": "navigation"
+        },
+        {
+          "command": "captainLog.disconnect",
+          "when": "view == captainLog.waiting && captainLog.connection == connected"
         }
       ],
       "commandPalette": [
@@ -92,6 +123,14 @@
         {
           "command": "captainLog.clearHistory",
           "when": "false"
+        },
+        {
+          "command": "captainLog.connect",
+          "when": "captainLog.connection == offer"
+        },
+        {
+          "command": "captainLog.disconnect",
+          "when": "captainLog.connection == connected"
         }
       ]
     },

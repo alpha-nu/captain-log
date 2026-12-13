@@ -1,7 +1,7 @@
 # Captain's Log for VS Code
 
 Lists the decisions your Claude Code sessions raise, in VS Code's side bar. It reads the same decisions folders as the
-Claude Code plugin in `plugins/captain-log/`.
+Claude Code plugin in `plugins/captain-log/`, and works with the plugin or without it.
 
 ## What it shows
 
@@ -17,6 +17,23 @@ The Captain's Log icon in the activity bar carries the count of decisions waitin
 
 The switch is the Claude Code pane's own, kept for each project: flip it in either, and both show the same list. The
 count on the icon, the three views and what a clear deletes all follow it.
+
+## Without the plugin
+
+With the Claude Code plugin off, **Connect to Claude Code** in the Waiting view gives Claude Code conversations the
+plugin's three tools, in every project. Before you press it, it shows the two things it changes:
+
+- it adds Captain's Log's tool server to Claude Code (`~/.claude.json`), with Claude Code's own
+  `claude mcp add-json --scope user`;
+- it adds `mcp__captain-log__*` to `permissions.allow` in `~/.claude/settings.json`, so the tools run without asking.
+
+Connect then starts the tool server once to check it answers; if it doesn't, Connect takes both changes back out.
+Conversations you start afterwards get the tools. A conversation that asks waits in the background, and reads your
+answer once you give it. **Disconnect from Claude Code**, in the Waiting view's ⋯ menu or the Command Palette, asks
+first, then takes both changes out; conversations already open keep the tools until they end.
+
+While the plugin is on, the extension shows the list only. Connect is offered in a VS Code window on this computer
+(macOS or Linux), not in a remote window or another editor.
 
 ## Setting
 
