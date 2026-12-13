@@ -1,4 +1,4 @@
-import { basename, dirname } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import * as vscode from 'vscode'
 import type { DecisionEntry, Scope } from '../../../plugins/captain-log/types'
 import { cardsOf, forget, messageFrom, namedId, type ToPage } from './core/cards'
@@ -15,6 +15,7 @@ import {
 import { nonceOf, pageOf } from './core/page'
 import { press, type Outcome, type Words } from './core/press'
 import { newest, placeOf, readWaiting, reasonOf, samePlace, viewOf, type Found, type Row } from './core/view'
+import { installServer } from './server/install'
 
 const SECTION = 'captainLog'
 const SETTING = 'decisionsFolder'
@@ -64,6 +65,10 @@ export function activate(context: vscode.ExtensionContext): Promise<void> {
   }
   const view = vscode.window.createTreeView('captainLog.waiting', { treeDataProvider })
   context.subscriptions.push(log, changed, view)
+
+  // The tool server's copy, refreshed at each start, so the command Connect writes always runs this version.
+  const launcher = installServer(join(context.extensionPath, 'out'), context.globalStorageUri.fsPath, process.execPath)
+  launcher.catch(error => log.appendLine(`${stamp()} the tool server wasn't copied: ${reasonOf(error)}`))
 
   /** The folder the setting names, taken once per setting so the read and the watcher always use the same one. */
   function settled(): string {

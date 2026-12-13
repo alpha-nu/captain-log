@@ -3,6 +3,7 @@
 !README.md
 !out/extension.js
 !out/core/*.js
+!out/server/*.js
 !media/*.svg
 !media/*.js
 !media/*.css
