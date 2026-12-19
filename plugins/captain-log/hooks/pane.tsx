@@ -640,7 +640,7 @@ function cardTree($: Dollar, els: Elements, entry: DecisionEntry, isLost: boolea
             <Text color="success">{`You answered: “${answer}” · ${when(answeredAt)}`}</Text>
           )}
           <Text size="footnote" color={PAINT.secondary}>
-            {isLost ? 'Your press here was not sent.' : `Sent to ${entry.lane}. It leaves this list once ${entry.lane} closes it.`}
+            {isLost ? 'Your press here was not sent.' : `Answered. It leaves this list once ${entry.lane} closes it.`}
           </Text>
         </Box>
       </Box>
@@ -947,7 +947,7 @@ function dialogEntryTree($: Dollar, els: Elements, entry: DecisionEntry, isLost:
           <Text color="success">{`You answered: “${answer}” · ${when(answeredAt)}`}</Text>
         )}
         <Text dimColor>
-          {isLost ? 'Your press here was not sent.' : `Sent to ${entry.lane}. It leaves this list once ${entry.lane} closes it.`}
+          {isLost ? 'Your press here was not sent.' : `Answered. It leaves this list once ${entry.lane} closes it.`}
         </Text>
       </Box>
     )

@@ -672,7 +672,7 @@ test('the pane lists what waits, recommended option first and marked, on every s
     const questions = shown.filter(t => t.endsWith('Ship it?'))
     expect(questions).toEqual(['frontend: Ship it?', 'backend: Ship it?', 'infra: Ship it?'])
     expect(shown).toContain(`You answered: “Hold it” · ${calendar('2026-11-28T08:30:00.000Z')}`)
-    expect(shown).toContain('Sent to frontend. It leaves this list once frontend closes it.')
+    expect(shown).toContain('Answered. It leaves this list once frontend closes it.')
     // Answered elsewhere with no press here: the green card, never the amber one.
     expect((await ui.find({ type: 'Box', key: 'd-done' }))?.props.borderColor).toBe(ANSWERED_EDGE)
     // A waiting card on the theme's message ground, edged with the theme's own border.
@@ -801,7 +801,7 @@ test('nothing waiting: no count and no lanes in the heading, the empty line, and
       `my-app · ${calendar(new Date(NOW - 50 * 60_000).toISOString())}`,
       'backend: Ship it?',
       `You answered: “Ship it” · ${calendar('2026-11-28T08:30:00.000Z')}`,
-      'Sent to backend. It leaves this list once backend closes it.',
+      'Answered. It leaves this list once backend closes it.',
     ])
     expect((await boxes(ui)).filter(b => b.props.backgroundColor === COUNT)).toEqual([])
     await ui.unmount()
@@ -919,7 +919,7 @@ test('the pane follows the theme: no text but the count’s figure, and no groun
       picked: colourOf('b.'),
       others: [...colourOf('a.'), ...colourOf('c.')],
       lost: colourOf('Your press here was not sent.'),
-      sent: colourOf('Sent to infra. It leaves this list once infra closes it.'),
+      sent: colourOf('Answered. It leaves this list once infra closes it.'),
     }).toEqual({
       chip: ['text'],
       asked: ['inactive'],
