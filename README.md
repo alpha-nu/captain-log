@@ -22,6 +22,11 @@ claude plugin install captain-log@captain-log
 where `<captain-log-dir>` is your clone's path. The plugin is then read from the clone itself. After a `git pull`, run
 `/reload-plugins` in each session that's open to pick up the change.
 
+On a Team or Enterprise login the plugin works the same. If your organization's managed settings allow only its own
+mods (`allowManagedModsOnly`), Claude Code doesn't run the plugin's code: no pane, no tools, no answers delivered.
+Switch the plugin off with `claude plugin disable captain-log@captain-log`, and use the VS Code extension's Connect
+instead ("Without the plugin" in `vscode/captain-log/README.md`).
+
 ## Trying the plugin in one folder first
 
 To try the plugin before every session gets it, switch it on for one folder's sessions only, and give it a folder of
