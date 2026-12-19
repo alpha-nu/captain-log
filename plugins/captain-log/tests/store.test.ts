@@ -348,7 +348,7 @@ test('a raise and a close show in the status line at once, not at the next read'
   expect(w.statuses.at(-1)).toBeUndefined()
 })
 
-test('raise_decision refuses an entry with no options or no recommendation', withFolder, async ($, on) => {
+test('raise_decision refuses an entry with no options, or a recommendation naming none of them', withFolder, async ($, on) => {
   const w = world(on)
   await $.session.start(START)
   const none = await $.tool.call({ tool: RAISE, lane: 'backend', question: 'Q?', options: [], recommended: 'A' })
@@ -356,6 +356,15 @@ test('raise_decision refuses an entry with no options or no recommendation', wit
   const stray = await $.tool.call({ tool: RAISE, lane: 'backend', question: 'Q?', options: OPTIONS, recommended: 'Neither' })
   expect(stray).toMatchObject({ isError: true, text: expect.stringContaining("isn't one of the options") })
   expect(w.files.size).toBe(0)
+})
+
+test('raise_decision takes a decision with no recommendation, and its file names none', withFolder, async ($, on) => {
+  const w = world(on)
+  await $.session.start(START)
+  const raised = await $.tool.call({ tool: RAISE, lane: 'backend', question: 'Q?', options: OPTIONS })
+  const id = /^Raised decision ([A-Za-z0-9-]+) for lane backend\.$/.exec(String((raised as { result?: unknown }).result))?.[1]
+  expect(id).toBeDefined()
+  expect('recommended' in JSON.parse(w.files.get(`${PROJECT}/${id}.json`)!)).toBe(false)
 })
 
 test('raise_decision refuses a text holding a control character, which would blank the pane, and says where', withFolder, async ($, on) => {

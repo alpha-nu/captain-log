@@ -27,8 +27,8 @@ back to this session as a message from the Captain's Log, quoting their words.
   every time: closing and listing match it exactly.
 - Write the question so it makes sense read on its own, away from this conversation, and say who is asking.
 - Give each option a short label and what choosing it changes.
-- Put the recommended option first and name it in `recommended`. Don't add "(Recommended)" to its label: the list
-  marks it.
+- Recommend an option only when you have a real preference: put it first and name it in `recommended`. With no
+  preference, leave `recommended` out. Don't add "(Recommended)" to a label: the list marks the one you name.
 
 ## When the answer comes
 

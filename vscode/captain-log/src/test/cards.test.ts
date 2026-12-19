@@ -127,6 +127,18 @@ test("the recommended option comes first, every option keeping its index in the 
   for (const option of card.options) assert.deepEqual(messageFrom(option.message, entries), option.message)
 })
 
+test('with no recommendation, no option is marked and all keep the file’s order', () => {
+  const options = [
+    { label: 'Hold it', changes: 'It waits a week.' },
+    { label: 'Ship it', changes: 'It goes out today.' },
+  ]
+  const [card] = cardsOf(onAll([entry('d1', { options, recommended: undefined })]), HERE, none).cards
+  assert.deepEqual(
+    card.options.map(o => [o.label, o.isRecommended]),
+    [['Hold it', false], ['Ship it', false]],
+  )
+})
+
 test('the words of a decision come out of the model as written, quotes and markup included', () => {
   const options = [
     { label: `Say "yes" & 'go' <b>now</b>`, changes: '<img src=x onerror=alert(1)> “stays” as text' },

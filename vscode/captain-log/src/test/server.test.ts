@@ -99,6 +99,25 @@ test('a session asks, waits in the background, and once the owner answers lists,
   })
 })
 
+test('a decision may name no recommended option; one naming none of its options is refused', async () => {
+  await withFolder(async dir => {
+    const main = join(dir, 'decisions')
+    const s = await session(main, 'S1')
+    try {
+      await s.send('initialize', { protocolVersion: '2025-11-25', capabilities: {} })
+      const raised = await s.call('raise_decision', { lane: 'backend', question: 'Ship?', options: OPTIONS })
+      const id = /^Raised decision ([A-Za-z0-9-]+) for lane backend\.\n\n/.exec(raised.text)?.[1]
+      assert.ok(id, raised.text)
+      assert.equal('recommended' in JSON.parse(await readFile(join(main, 'my-app', `${id}.json`), 'utf8')), false)
+      const stray = await s.call('raise_decision', { lane: 'backend', question: 'Ship?', options: OPTIONS, recommended: 'Neither' })
+      assert.equal(stray.isError, true)
+      assert.match(stray.text, /^"Neither" isn't one of the options' labels/)
+    } finally {
+      s.stop()
+    }
+  })
+})
+
 test('a waiting command ends when its decision is closed without an answer', async () => {
   await withFolder(async dir => {
     const main = join(dir, 'decisions')

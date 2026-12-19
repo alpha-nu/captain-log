@@ -33,7 +33,7 @@ export const TOOLS = [
         question: { type: 'string', description: 'The question, in plain words.' },
         options: {
           type: 'array',
-          description: 'The options, recommended one first.',
+          description: 'The options, the one you recommend first if you recommend one.',
           items: {
             type: 'object',
             properties: {
@@ -48,9 +48,12 @@ export const TOOLS = [
             required: ['label', 'changes'],
           },
         },
-        recommended: { type: 'string', description: "The recommended option's label." },
+        recommended: {
+          type: 'string',
+          description: "The label of the option you recommend. Only when you have a real preference: otherwise leave it out.",
+        },
       },
-      required: ['lane', 'question', 'options', 'recommended'],
+      required: ['lane', 'question', 'options'],
     },
   },
   {
@@ -83,7 +86,7 @@ export const RULES = [
   '- First, in a new or reopened conversation and after /clear, call list_decisions.',
   '- After a raise, run the waiting command its reply gives, in the background. When it ends, call list_decisions.',
   "- Close each answered decision with close_decision before anything else. Record the owner's words only if its reply says you record them.",
-  '- Word a question so it makes sense read on its own; give each option what choosing it changes; put the recommended one first, with no "(Recommended)".',
+  '- Word a question so it makes sense read on its own; give each option what choosing it changes. Recommend one only when you have a real preference: put it first, with no "(Recommended)".',
   "- Never write, edit or delete the Captain's Log's files yourself.",
 ].join('\n')
 
@@ -131,7 +134,7 @@ function newId(lane: string, raisedAt: string): string {
 
 export async function raise(
   ctx: Context,
-  { lane, question, options, recommended }: { lane: string; question: string; options: DecisionOption[]; recommended: string },
+  { lane, question, options, recommended }: { lane: string; question: string; options: DecisionOption[]; recommended?: string },
 ): Promise<Reply> {
   if (options.length === 0) return refuse('A decision needs at least one option.')
   const texts: [string, string][] = [
@@ -151,8 +154,8 @@ export async function raise(
         'out and raise the decision again.',
     )
   }
-  if (!options.some(o => o.label === recommended)) {
-    return refuse(`"${recommended}" isn't one of the options' labels; name the recommended one.`)
+  if (recommended !== undefined && !options.some(o => o.label === recommended)) {
+    return refuse(`"${recommended}" isn't one of the options' labels; name one of them, or leave recommended out.`)
   }
   const folder = projectFolder(ctx.main, ctx.root)
   const raisedAt = ctx.now().toISOString()

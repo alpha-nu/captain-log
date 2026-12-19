@@ -44,7 +44,7 @@ export async function registerTools($: Dollar): Promise<void> {
         question: { type: 'string', description: 'The question, in plain words.' },
         options: {
           type: 'array',
-          description: 'The options, recommended one first.',
+          description: 'The options, the one you recommend first if you recommend one.',
           items: {
             type: 'object',
             properties: {
@@ -59,9 +59,12 @@ export async function registerTools($: Dollar): Promise<void> {
             required: ['label', 'changes'],
           },
         },
-        recommended: { type: 'string', description: "The recommended option's label." },
+        recommended: {
+          type: 'string',
+          description: "The label of the option you recommend. Only when you have a real preference: otherwise leave it out.",
+        },
       },
-      required: ['lane', 'question', 'options', 'recommended'],
+      required: ['lane', 'question', 'options'],
     },
     isDeferred: false,
   })
@@ -126,7 +129,7 @@ export function serveTools(on: On, settings: Settings): void {
       lane: string
       question: string
       options: DecisionOption[]
-      recommended: string
+      recommended?: string
     }
     if (options.length === 0) return { deny: 'A decision needs at least one option.' }
     const texts: [string, string][] = [
@@ -147,8 +150,8 @@ export function serveTools(on: On, settings: Settings): void {
           'take it out and raise the decision again.',
       }
     }
-    if (!options.some(o => o.label === recommended)) {
-      return { deny: `"${recommended}" isn't one of the options' labels; name the recommended one.` }
+    if (recommended !== undefined && !options.some(o => o.label === recommended)) {
+      return { deny: `"${recommended}" isn't one of the options' labels; name one of them, or leave recommended out.` }
     }
     const dir = await ownFolder($, settings)
     const raisedAt = new Date(await $.clock.now()).toISOString()

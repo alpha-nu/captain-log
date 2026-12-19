@@ -701,6 +701,25 @@ test('the Recommended tag sits by the recommended button, and each option’s ch
   await ui.unmount()
 })
 
+test('with no recommendation, no option is boxed or tagged, and all keep the lane’s order as the plain ones', withFolder, async ($, on) => {
+  const w = world(on)
+  raised(w, 'd1', 'backend', 5, { recommended: undefined })
+  await started($, w)
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...PANE, surface })
+    expect((await texts(ui)).filter(t => t.includes('Recommended'))).toEqual([])
+    expect((await ui.find({ type: 'Box', key: 'd1:option:0' }))?.text).toBe('Hold itIt waits a week.')
+    expect((await ui.find({ type: 'Box', key: 'd1:option:0' }))?.props.borderStyle).toBeUndefined()
+    expect((await ui.find({ type: 'Button', key: 'd1:0' }))?.props).toMatchObject({ label: 'Hold it', variant: 'secondary', dimColor: true })
+    expect((await ui.find({ type: 'Button', key: 'd1:1' }))?.props).toMatchObject({ label: 'Ship it', variant: 'secondary', dimColor: true })
+    await ui.unmount()
+  }
+  const dialog = await $.ui.mount({ ...DIALOG, surface: 'vscode' })
+  expect((await texts(dialog)).filter(t => t.includes('Recommended'))).toEqual([])
+  expect((await dialog.find({ type: 'Button', key: 'd1:0' }))?.props).toMatchObject({ label: 'Hold it', variant: 'secondary', dimColor: true })
+  await dialog.unmount()
+})
+
 test('with three options, the recommended one leads and the others keep the lane’s order', withFolder, async ($, on) => {
   const w = world(on)
   raised(w, 'd1', 'backend', 5, THREE_OPTIONS)

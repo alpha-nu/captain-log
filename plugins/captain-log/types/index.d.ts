@@ -62,8 +62,8 @@ export type DecisionFile = {
   question: string
   /** In the order the lane gave them. */
   options: DecisionOption[]
-  /** The recommended option's `label`, one of `options`. */
-  recommended: string
+  /** The recommended option's `label`, one of `options`; absent when the asking session has no preference. */
+  recommended?: string
   status: DecisionStatus
   /** When its lane closed it, as an ISO 8601 time; set when its lane closes it. */
   closedAt?: string
