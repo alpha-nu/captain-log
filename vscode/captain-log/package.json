@@ -1,6 +1,24 @@
 {
   "name": "captain-log",
   "displayName": "Captain's Log",
+  "description": "The decisions your Claude Code sessions are waiting on you for, in VS Code's side bar, where you answer them.",
+  "icon": "media/icon.png",
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "claude code",
+    "decisions",
+    "questions",
+    "sessions",
+    "agents"
+  ],
+  "license": "SEE LICENSE IN LICENSE",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/alpha-nu/captain-log.git"
+  },
+  "qna": "https://github.com/alpha-nu/captain-log/issues",
   "publisher": "alpha-nu",
   "version": "0.1.0",
   "engines": {

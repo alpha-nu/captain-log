@@ -1,7 +1,15 @@
 # Captain's Log for VS Code
 
-Lists the decisions your Claude Code sessions raise, in VS Code's side bar. It reads the same decisions folders as the
-Claude Code plugin in `plugins/captain-log/`, and works with the plugin or without it.
+Your Claude Code sessions ask you questions in the chat, where they scroll away while you work somewhere else.
+Captain's Log lists every question a session is waiting on in VS Code's side bar. You answer there, and your answer
+goes back to the session that asked, in your words.
+
+It supports macOS and Linux. It works with the Captain's Log plugin for Claude Code, or without it:
+
+- **With the plugin,** the plugin gives Claude Code sessions their tools, sends your answer to the session that asked,
+  and shows the same list in a pane beside the conversation. To install it, see
+  https://github.com/alpha-nu/captain-log#installing-the-plugin.
+- **Without it,** the extension's Connect gives Claude Code sessions the same tools ("Without the plugin", below).
 
 ## What it shows
 
@@ -20,8 +28,8 @@ count on the icon, the three views and what a clear deletes all follow it.
 
 ## Without the plugin
 
-With the Claude Code plugin off, **Connect to Claude Code** in the Waiting view gives Claude Code conversations the
-plugin's three tools, in every project. Before you press it, it shows the two things it changes:
+With the Claude Code plugin off, **Connect to Claude Code** gives Claude Code conversations the plugin's three
+tools, in every project. It is in the Waiting view while that lists nothing, and in the Command Palette. Before you press it, it shows the two things it changes:
 
 - it adds Captain's Log's tool server to Claude Code (`~/.claude.json`), with Claude Code's own
   `claude mcp add-json --scope user`;
@@ -32,8 +40,9 @@ Conversations you start afterwards get the tools. A conversation that asks waits
 answer once you give it. **Disconnect from Claude Code**, in the Waiting view's ⋯ menu or the Command Palette, asks
 first, then takes both changes out; conversations already open keep the tools until they end.
 
-While the plugin is on, the extension shows the list only. Connect is offered in a VS Code window on this computer
-(macOS or Linux), not in a remote window or another editor.
+While the plugin is switched on in your user settings (`~/.claude/settings.json`), the extension shows the list
+only. Connect works in a VS Code window on this computer, on macOS or Linux. It isn't offered in a remote window or in
+another editor.
 
 ## Setting
 
@@ -45,17 +54,11 @@ plugin's `decisions_folder` setting. It's a machine setting, so it goes in your 
 "This project" is the folder named after the first folder open in the window, so open VS Code on the folder your
 Claude Code sessions start in. A window with no folder open shows every project's decisions.
 
-## Build and install
+## In VSCodium, Cursor and other editors
 
-From this folder:
+Install it from Open VSX (open-vsx.org). The side bar works there as in VS Code. Connect is offered only in VS Code
+itself, so there the Captain's Log plugin for Claude Code gives sessions their tools.
 
-    npm install
-    npx @vscode/vsce package --skip-license --allow-missing-repository
+## Support
 
-This makes `captain-log-<version>.vsix`. The two flags let it package with no licence file and no `repository` field
-in `package.json`; without them it stops twice to ask whether to continue. Install it either way:
-
-- `code --install-extension captain-log-<version>.vsix`
-- or the Extensions view's **Install from VSIX...**
-
-An update isn't installed for you: package it and install it again by hand.
+Questions and bugs: https://github.com/alpha-nu/captain-log/issues. Licence: MIT.

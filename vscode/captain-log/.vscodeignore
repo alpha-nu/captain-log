@@ -1,9 +1,11 @@
 **
 !package.json
 !README.md
+!LICENSE
 !out/extension.js
 !out/core/*.js
 !out/server/*.js
 !media/*.svg
+!media/icon.png
 !media/*.js
 !media/*.css

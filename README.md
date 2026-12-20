@@ -3,7 +3,7 @@
 The decisions your Claude Code sessions are waiting on you for, in one list where you answer them. This repository is
 a Claude Code plugin marketplace, named `captain-log` (`.claude-plugin/marketplace.json`). It holds the plugin, and a
 VS Code extension that shows the same list in VS Code's side bar. A plugin runs code inside Claude Code (hooks, panes,
-tools); a VS Code extension runs in VS Code itself.
+tools); a VS Code extension runs in VS Code itself. Both support macOS and Linux.
 
 | Name | Folder | Description |
 |---|---|---|
@@ -23,7 +23,7 @@ where `<captain-log-dir>` is your clone's path. The plugin is then read from the
 `/reload-plugins` in each session that's open to pick up the change.
 
 On a Team or Enterprise login the plugin works the same. If your organization's managed settings allow only its own
-mods (`allowManagedModsOnly`), Claude Code doesn't run the plugin's code: no pane, no tools, no answers delivered.
+mods (`allowManagedModsOnly`), Claude Code doesn't run the plugin's pane, tools or delivery.
 Switch the plugin off with `claude plugin disable captain-log@captain-log`, and use the VS Code extension's Connect
 instead ("Without the plugin" in `vscode/captain-log/README.md`).
 
@@ -53,8 +53,8 @@ the plugin goes back to `~/.claude/captain-log`.
 From `vscode/captain-log/` in a clone of this repository:
 
 ```bash
-npm install
-npx @vscode/vsce package --skip-license --allow-missing-repository
+npm ci
+npx @vscode/vsce package
 ```
 
 This makes `captain-log-<version>.vsix`. Install it either way:

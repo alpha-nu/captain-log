@@ -1,9 +1,28 @@
 {
   "name": "captain-log",
+  "displayName": "Captain's Log",
   "version": "0.1.0",
-  "description": "Lists the decisions waiting on the owner, from this project or every project, in a pane.",
+  "description": "Lists the decisions your Claude Code sessions are waiting on you for, from this project or every project, in a pane where you answer them.",
   "author": {
-    "name": "alpha-nu"
+    "name": "alpha-nu",
+    "url": "https://github.com/alpha-nu"
+  },
+  "homepage": "https://github.com/alpha-nu/captain-log",
+  "repository": "https://github.com/alpha-nu/captain-log",
+  "license": "MIT",
+  "keywords": [
+    "decisions",
+    "questions",
+    "sessions",
+    "pane"
+  ],
+  "supportUrl": "https://github.com/alpha-nu/captain-log/issues",
+  "icon": "./.claude-plugin/icon.png",
+  "engines": {
+    "claude-code": ">=2.1.331"
+  },
+  "network": {
+    "hosts": []
   },
   "types": "./types/index.d.ts",
   "userConfig": {

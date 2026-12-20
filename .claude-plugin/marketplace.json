@@ -10,7 +10,7 @@
     {
       "name": "captain-log",
       "source": "./plugins/captain-log",
-      "description": "Lists the decisions waiting on the owner, from this project or every project, in a pane."
+      "description": "Lists the decisions your Claude Code sessions are waiting on you for, from this project or every project, in a pane where you answer them."
     }
   ]
 }
