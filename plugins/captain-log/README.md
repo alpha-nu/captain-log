@@ -6,6 +6,22 @@ there, and your answer goes back to the session that asked, in your words.
 
 It supports macOS and Linux, and needs Claude Code 2.1.331 or later.
 
+## Install
+
+In a shell:
+
+```bash
+claude plugin install captain-log --marketplace alpha-nu/captain-log
+```
+
+New Claude Code sessions load it. To install or update from `/plugin` inside Claude Code without a GitHub SSH key,
+start Claude Code with `CLAUDE_CODE_PLUGIN_PREFER_HTTPS=1` set: the shell command falls back to HTTPS by itself, and
+`/plugin` doesn't.
+
+To update, run `claude plugin update captain-log@captain-log`, then `/reload-plugins` in each session that's open, or
+turn on auto-update for the `captain-log` marketplace under `/plugin`. To uninstall, run
+`claude plugin uninstall captain-log@captain-log`.
+
 ## What it adds
 
 - **Three tools for Claude:**
@@ -52,8 +68,9 @@ decisions, and `list_decisions` shows your answer.
 
 ## Setting
 
-`decisions_folder` is the folder that holds one folder of decisions per project. Change it in `/config`, or when you
-install, with `--config decisions_folder=<path>`. Two projects whose folders have the same name share one list.
+`decisions_folder` is the folder that holds one folder of decisions per project. Change it in `/config` or with
+`/plugin configure captain-log@captain-log`, or when you install, with `--config decisions_folder=<path>`. Two
+projects whose folders have the same name share one list.
 
 ## On a Team or Enterprise login
 

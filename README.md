@@ -12,7 +12,33 @@ tools); a VS Code extension runs in VS Code itself. Both support macOS and Linux
 
 ## Installing the plugin
 
-From a clone of this repository, in a shell:
+In a shell:
+
+```bash
+claude plugin install captain-log --marketplace alpha-nu/captain-log
+```
+
+This adds this repository as a plugin marketplace named `captain-log`, then installs the plugin from it for every
+project. The same, in two steps:
+
+```bash
+claude plugin marketplace add alpha-nu/captain-log
+claude plugin install captain-log@captain-log
+```
+
+New Claude Code sessions load it. These shell commands clone over HTTPS when you have no GitHub SSH key. `/plugin`
+inside Claude Code doesn't: to install or update from there without an SSH key, start Claude Code with
+`CLAUDE_CODE_PLUGIN_PREFER_HTTPS=1` set.
+
+The plugin keeps its decisions in `~/.claude/captain-log`. To use another folder, add
+`--config decisions_folder=<path>` to the install command, or run `/plugin configure captain-log@captain-log` in Claude
+Code.
+
+Updates aren't installed for you unless you turn on auto-update for the `captain-log` marketplace under `/plugin`.
+To update by hand, run `claude plugin update captain-log@captain-log`, then `/reload-plugins` in each session that's
+open. To uninstall, run `claude plugin uninstall captain-log@captain-log`.
+
+To work on the plugin, install it from a clone of this repository instead:
 
 ```bash
 claude plugin marketplace add <captain-log-dir>

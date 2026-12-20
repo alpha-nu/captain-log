@@ -7,8 +7,8 @@ goes back to the session that asked, in your words.
 It supports macOS and Linux. It works with the Captain's Log plugin for Claude Code, or without it:
 
 - **With the plugin,** the plugin gives Claude Code sessions their tools, sends your answer to the session that asked,
-  and shows the same list in a pane beside the conversation. To install it, see
-  https://github.com/alpha-nu/captain-log#installing-the-plugin.
+  and shows the same list in a pane beside the conversation. To install it, run
+  `claude plugin install captain-log --marketplace alpha-nu/captain-log` in a shell.
 - **Without it,** the extension's Connect gives Claude Code sessions the same tools ("Without the plugin", below).
 
 ## What it shows
@@ -29,7 +29,8 @@ count on the icon, the three views and what a clear deletes all follow it.
 ## Without the plugin
 
 With the Claude Code plugin off, **Connect to Claude Code** gives Claude Code conversations the plugin's three
-tools, in every project. It is in the Waiting view while that lists nothing, and in the Command Palette. Before you press it, it shows the two things it changes:
+tools, in every project. It is in the Waiting view while that lists nothing, and in the Command Palette. Before you
+press it, it shows the two things it changes:
 
 - it adds Captain's Log's tool server to Claude Code (`~/.claude.json`), with Claude Code's own
   `claude mcp add-json --scope user`;
