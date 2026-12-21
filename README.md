@@ -1,14 +1,118 @@
-# Captain's Log
+<p align="center">
+  <img src="https://raw.githubusercontent.com/alpha-nu/captain-log/media/banner.png" width="100%" alt="Captain's Log: every question your Claude Code sessions are waiting on, in one list. Answer it, and your words go back to the session that asked.">
+</p>
 
-The decisions your Claude Code sessions are waiting on you for, in one list where you answer them. This repository is
-a Claude Code plugin marketplace, named `captain-log` (`.claude-plugin/marketplace.json`). It holds the plugin, and a
-VS Code extension that shows the same list in VS Code's side bar. A plugin runs code inside Claude Code (hooks, panes,
-tools); a VS Code extension runs in VS Code itself. Both support macOS and Linux.
+<p align="center">
+  <img alt="Claude Code plugin" src="https://img.shields.io/badge/Claude%20Code-plugin-1E3A5F?style=flat-square">
+  <img alt="VS Code extension" src="https://img.shields.io/badge/VS%20Code-extension-1E3A5F?style=flat-square">
+  <img alt="macOS and Linux" src="https://img.shields.io/badge/macOS%20%C2%B7%20Linux-supported-1E3A5F?style=flat-square">
+  <img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-D9B26A?style=flat-square">
+</p>
 
-| Name | Folder | Description |
-|---|---|---|
-| `captain-log` (plugin) | `plugins/captain-log/` | Lists the decisions waiting on you in a pane, the Captain's Log. A session asks with its `raise_decision` tool, and your press goes back to that session in your words. A session restarted, cleared with `/clear` or resumed with `/resume` since it asked is told as it starts to find your answer with its `list_decisions` tool. `/captain-log` opens the pane. In VS Code the pane sits beside the chat when the Claude panel is 800px wide or more, and above the message box when it is narrower. A switch in its heading, "All projects" or "This project", picks whose decisions it shows: this project's by default. On "This project", a line under the heading counts the decisions waiting in other projects; pressing it switches to "All projects". History lists the closed decisions, and its "Clear history" deletes the ones it lists, after you confirm. Each project's decisions are kept in a folder of their own in `~/.claude/captain-log/`, named after the folder its sessions start in, so two projects whose folders share a name share one list. |
-| `captain-log` (VS Code extension) | `vscode/captain-log/` | The same list in VS Code's side bar. Its icon in the activity bar carries the count of decisions waiting; the side bar shows them with their options, and the closed ones in a history you can clear. It follows the same switch as the pane: flip it in either and both show the same list. It reads the same folders as the plugin. Without the plugin, its Connect gives Claude Code sessions the same tools, and a session that asked reads your answer once you give it; with the plugin, the plugin delivers it. |
+<p align="center">
+  <a href="#installing-the-plugin"><b>Install the plugin</b></a> &nbsp;·&nbsp;
+  <a href="#installing-the-vs-code-extension"><b>Install the VS Code extension</b></a> &nbsp;·&nbsp;
+  <a href="#how-it-works"><b>How it works</b></a>
+</p>
+
+Your Claude Code sessions ask you questions in the chat, where they scroll away while you work somewhere else. Run a
+backend session, a frontend session and a docs session at once, and their questions wait in tabs you aren't looking
+at.
+
+**Captain's Log keeps every question a session is waiting on in one list:** in a pane beside the conversation, in VS
+Code's side bar, and in the terminal. You answer there, and your answer goes back to the session that asked, in your
+words.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/alpha-nu/captain-log/media/demo-vscode.webp" width="100%" alt="In VS Code, a backend session and a frontend session each ask a question. Both wait in the Captain's Log side bar and in the pane. One is answered from the side bar and the other from the pane, and each answer reaches the session that asked. The closed decisions then show in History.">
+</p>
+
+## How it works
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/alpha-nu/captain-log/media/how-it-works.png" width="100%" alt="1. A session asks: it puts the decision on the Captain's Log with raise_decision. 2. You answer, anywhere: in the side bar, the pane or the terminal. 3. Your words go back to the session that asked, which closes the decision with close_decision and carries on.">
+</p>
+
+1. **A session asks.** In place of the question dialog, it raises a decision with its `raise_decision` tool: the
+   question, its options, and what each option changes. It marks one as recommended only when it has a real
+   preference.
+2. **You answer, wherever you are.** Press an option or type your own answer, in the pane, in VS Code's side bar or in
+   the terminal.
+3. **Your words go back to the session that asked.** It gets them as a message from the Captain's Log, closes the
+   decision with `close_decision`, and carries on. With the plugin, an answer given in that session's own pane is
+   sent at once, and any other within 30 seconds.
+
+## What you get
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+**One list for every session**<br>
+Each question waits with its options until you answer. The status line, and the badge on VS Code's activity bar,
+count what's waiting.
+
+</td>
+<td width="50%" valign="top">
+
+**Answer where you are**<br>
+In the pane beside the conversation, in VS Code's side bar, or in the terminal. Press an option, or type your own
+answer.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+**Back to the session that asked**<br>
+Your answer goes to that session and no other, quoting your words.
+
+</td>
+<td valign="top">
+
+**Through `/clear` and restarts**<br>
+After a restart, `/clear`, `/resume` or a fork, a session is told to list its decisions first, and finds your
+answer.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+**This project, or every project**<br>
+One switch picks whose decisions you see, and the pane and the side bar share it.
+
+</td>
+<td valign="top">
+
+**History**<br>
+The closed decisions and the answers you gave, 25 to a page, until you clear them.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+**Plain files on your machine**<br>
+Each project's decisions are JSON files in `~/.claude/captain-log`. The plugin reaches no network.
+
+</td>
+<td valign="top">
+
+**With or without the plugin**<br>
+The VS Code extension shows the same list. Without the plugin, its Connect gives Claude Code sessions the same tools.
+
+</td>
+</tr>
+</table>
+
+## In the terminal
+
+The same pane works in Claude Code in a terminal: `/captain-log` opens it beside the conversation.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/alpha-nu/captain-log/media/demo-terminal.webp" width="100%" alt="In a terminal, a docs session asks whether its README examples should use curl or fetch. The question shows in the Captain's Log pane beside the conversation. The answer, fetch, reaches the session at once, and the closed decision shows in History until it is cleared.">
+</p>
 
 ## Installing the plugin
 
@@ -91,3 +195,24 @@ This makes `captain-log-<version>.vsix`. Install it either way:
 Then point it at the plugin's decisions folder: set `captainLog.decisionsFolder` in your user settings (the default
 is `~/.claude/captain-log`, the plugin's default too; for a trial, the trial's `<trial-dir>/decisions`). An update
 isn't installed for you: package it and install it again by hand.
+
+## What's in this repository
+
+The decisions your Claude Code sessions are waiting on you for, in one list where you answer them. This repository is
+a Claude Code plugin marketplace, named `captain-log` (`.claude-plugin/marketplace.json`). It holds the plugin, and a
+VS Code extension that shows the same list in VS Code's side bar. A plugin runs code inside Claude Code (hooks, panes,
+tools); a VS Code extension runs in VS Code itself. Both support macOS and Linux.
+
+| Name | Folder | Description |
+|---|---|---|
+| `captain-log` (plugin) | `plugins/captain-log/` | Lists the decisions waiting on you in a pane, the Captain's Log. A session asks with its `raise_decision` tool, and your press goes back to that session in your words. A session restarted, cleared with `/clear` or resumed with `/resume` since it asked is told as it starts to find your answer with its `list_decisions` tool. `/captain-log` opens the pane. In VS Code the pane sits beside the chat when the Claude panel is 800px wide or more, and above the message box when it is narrower. A switch in its heading, "All projects" or "This project", picks whose decisions it shows: this project's by default. On "This project", a line under the heading counts the decisions waiting in other projects; pressing it switches to "All projects". History lists the closed decisions, and its "Clear history" deletes the ones it lists, after you confirm. Each project's decisions are kept in a folder of their own in `~/.claude/captain-log/`, named after the folder its sessions start in, so two projects whose folders share a name share one list. |
+| `captain-log` (VS Code extension) | `vscode/captain-log/` | The same list in VS Code's side bar. Its icon in the activity bar carries the count of decisions waiting; the side bar shows them with their options, and the closed ones in a history you can clear. It follows the same switch as the pane: flip it in either and both show the same list. It reads the same folders as the plugin. Without the plugin, its Connect gives Claude Code sessions the same tools, and a session that asked reads your answer once you give it; with the plugin, the plugin delivers it. |
+
+## Support
+
+Questions and bugs: https://github.com/alpha-nu/captain-log/issues. Security reports: through GitHub's private
+vulnerability reporting, on the repository's Security tab.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
