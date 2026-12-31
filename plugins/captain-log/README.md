@@ -81,7 +81,9 @@ Captain's Log VS Code extension's Connect instead.
 ## In VS Code
 
 The Captain's Log extension for VS Code shows the same list in VS Code's side bar, reading the same files. Flip the
-switch in either one and both follow. See https://github.com/alpha-nu/captain-log/tree/main/vscode/captain-log.
+switch in either one and both follow. Install it from the VS Code Marketplace,
+https://marketplace.visualstudio.com/items?itemName=alpha-nu.captain-log, or, in VSCodium, Cursor and other editors,
+from Open VSX, https://open-vsx.org/extension/alpha-nu/captain-log.
 
 ## Examples
 

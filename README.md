@@ -180,21 +180,28 @@ the plugin goes back to `~/.claude/captain-log`.
 
 ## Installing the VS Code extension
 
-From `vscode/captain-log/` in a clone of this repository:
+In VS Code, search the Extensions view for `alpha-nu.captain-log`, or run:
+
+```bash
+code --install-extension alpha-nu.captain-log
+```
+
+Its page is https://marketplace.visualstudio.com/items?itemName=alpha-nu.captain-log, and VS Code updates it like
+its other extensions. In VSCodium, Cursor and other editors, install it from Open VSX:
+https://open-vsx.org/extension/alpha-nu/captain-log.
+
+Then point it at the plugin's decisions folder: set `captainLog.decisionsFolder` in your user settings (the default
+is `~/.claude/captain-log`, the plugin's default too; for a trial, the trial's `<trial-dir>/decisions`).
+
+To build it yourself instead, from `vscode/captain-log/` in a clone of this repository:
 
 ```bash
 npm ci
 npx @vscode/vsce package
 ```
 
-This makes `captain-log-<version>.vsix`. Install it either way:
-
-- `code --install-extension captain-log-<version>.vsix`
-- or the Extensions view's **Install from VSIX...**
-
-Then point it at the plugin's decisions folder: set `captainLog.decisionsFolder` in your user settings (the default
-is `~/.claude/captain-log`, the plugin's default too; for a trial, the trial's `<trial-dir>/decisions`). An update
-isn't installed for you: package it and install it again by hand.
+This makes `captain-log-<version>.vsix`. Install it with `code --install-extension captain-log-<version>.vsix`, or
+the Extensions view's **Install from VSIX...**. A build installed this way isn't updated for you.
 
 ## What's in this repository
 
