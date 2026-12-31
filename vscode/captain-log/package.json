@@ -1,6 +1,6 @@
 {
   "name": "captain-log",
-  "displayName": "Captain's Log",
+  "displayName": "Captain Log",
   "description": "The decisions your Claude Code sessions are waiting on you for, in VS Code's side bar, where you answer them.",
   "icon": "media/icon.png",
   "categories": [
@@ -20,7 +20,7 @@
   },
   "qna": "https://github.com/alpha-nu/captain-log/issues",
   "publisher": "alpha-nu",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "engines": {
     "vscode": "^1.100.0"
   },
