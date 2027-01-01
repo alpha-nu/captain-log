@@ -100,7 +100,8 @@ Each project's decisions are JSON files in `~/.claude/captain-log`. The plugin r
 <td valign="top">
 
 **With or without the plugin**<br>
-The VS Code extension shows the same list. Without the plugin, its Connect gives Claude Code sessions the same tools.
+The VS Code extension shows the same list. Without the plugin, its Connect gives Claude Code sessions the same tools,
+in the panel and in a terminal, and you answer in VS Code's side bar.
 
 </td>
 </tr>

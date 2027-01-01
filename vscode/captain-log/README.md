@@ -37,9 +37,11 @@ press it, it shows the two things it changes:
 - it adds `mcp__captain-log__*` to `permissions.allow` in `~/.claude/settings.json`, so the tools run without asking.
 
 Connect then starts the tool server once to check it answers; if it doesn't, Connect takes both changes back out.
-Conversations you start afterwards get the tools. A conversation that asks waits in the background, and reads your
-answer once you give it. **Disconnect from Claude Code**, in the Waiting view's ⋯ menu or the Command Palette, asks
-first, then takes both changes out; conversations already open keep the tools until they end.
+Conversations you start afterwards get the tools, in the Claude panel and in a terminal alike. A conversation that
+asks waits in the background, and reads your answer once you give it. Its question shows only in VS Code's side bar,
+where you answer it: the pane, the status line count and `/captain-log` come with the plugin alone.
+**Disconnect from Claude Code**, in the Waiting view's ⋯ menu or the Command Palette, asks first, then takes both
+changes out; conversations already open keep the tools until they end.
 
 While the plugin is switched on in your user settings (`~/.claude/settings.json`), the extension shows the list
 only. Connect works in a VS Code window on this computer, on macOS or Linux. It isn't offered in a remote window or in
